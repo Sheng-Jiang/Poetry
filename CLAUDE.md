@@ -6,8 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 声律华章 — a client-only web app that validates classical Chinese poetry (近体诗) against
 *Pingshui Yun* (《平水韵》) rhyme/tone rules, and uses Gemini to convert modern prose into
-格律-compliant poems. Currently **Milestone 1**: all logic runs in the browser with zero
-server compute. UI strings, comments, and docs are in Chinese.
+格律-compliant poems. All logic runs in the browser with zero server compute. UI strings,
+comments, and docs are in Chinese.
 
 ## Commands
 
@@ -15,23 +15,26 @@ server compute. UI strings, comments, and docs are in Chinese.
 npm run dev        # Vite dev server with HMR
 npm run build      # tsc -b (typecheck) then vite build → dist/
 npm run lint       # oxlint (config in .oxlintrc.json)
+npm run typecheck  # tsc -b
+npm run test       # rhythm-engine test harness (src/utils/testEngine.ts via tsx)
+npm run check      # lint + typecheck + test — run this before declaring done
 npm run preview    # serve the production build locally
 ```
 
-There is no `npm test` script. The validation engine has a standalone test harness at
-`src/utils/testEngine.ts` (plain console asserts that `throw` on failure). Run it directly:
+`npm run test` runs `src/utils/testEngine.ts` (plain console asserts that `throw` on
+failure) through `tsx`. Add cases there when you touch the engine.
 
-```bash
-npx tsx src/utils/testEngine.ts
-```
+## Automation (keep it green)
 
-Deploy is Firebase Hosting (project `poetry-500709`, public dir `dist`):
-
-```bash
-npm run build && firebase deploy --only hosting
-```
-
-See `DEPLOY.md` for full deploy details (Firebase / Vercel / GitHub Pages).
+- **Git hooks** in `.githooks/` (wired by the `prepare` script on `npm install`,
+  `core.hooksPath=.githooks`): `pre-commit` = lint + typecheck, `pre-push` = engine tests.
+- **PostToolUse hook** in `.claude/settings.json`: auto-runs `npm run test` whenever
+  `rhythmEngine.ts`, `poemParser.ts`, or `pingshui.ts` is edited — engine regressions surface
+  immediately during a session.
+- **CI/CD** `.github/workflows/deploy.yml`: push to `main` → `npm run check` → build →
+  deploy to Firebase Hosting (`poetry-500709`). Needs repo secret `FIREBASE_SERVICE_ACCOUNT`
+  (see README). Manual fallback: `npm run build && firebase deploy --only hosting`.
+  `DEPLOY.md` has the full deploy guide.
 
 ## Architecture
 
@@ -70,12 +73,21 @@ chosen from `Architecture Debate.md`):
 - The contract between LLM and code is the markdown section `### 格律诗作`: prompts must emit
   it and `extractPoem()` (in `poemParser.ts`) parses it. Changing one requires changing both.
 
-### UI flow (`src/components/`)
-`App.tsx` holds `poetryText` and re-runs `checkPoem` on every change (useEffect).
-`EditorPanel` (input + example `TEMPLATES`) and `ResultsPanel` (→ `PoemRenderer`,
-`AIAssistantCard`). `AIAssistantCard` drives the agentic loop and renders streamed markdown
-via `MarkdownRenderer`. Prose vs. poetry is heuristically detected by `detectProse()` to
-offer the AI converter.
+### 3. The intent-driven UI (`src/components/`)
+The app is a single vertical flow centered on one smart input box.
+- `intentDetector.ts` — `detectIntent(text)` classifies the input purely by Chinese-character
+  count: an exact 20/28/40/56 → a recognized poem form (`FORM_BY_COUNT`); anything else under
+  `PROSE_CHAR_LIMIT` → prose to generate from; over the limit → ask to trim. This count→form
+  mapping is unique, which is what makes the box's suggestions confident.
+- `App.tsx` owns `inputText`, the live `checkResult`, and a `genRequest`. When intent is
+  `poem` it runs `checkPoem` live and shows `ResultsPanel`; when the user picks a form it sets
+  `genRequest` and shows `GenerationPanel`.
+- `SmartComposer.tsx` — the input box + live intent banner + form-chooser / rewrite link /
+  API-key prompt / collapsible `TEMPLATES`.
+- `GenerationPanel.tsx` — mounts per `genRequest` (via `key`), auto-runs `runAgenticLoop` once
+  (StrictMode-guarded with a ref), streams markdown through `MarkdownRenderer`, and can push
+  the finished poem back into the composer for live re-checking.
+- `ResultsPanel.tsx` is now just the check report (form, rhyme, `PoemRenderer`, errors).
 
 ## Conventions & gotchas
 

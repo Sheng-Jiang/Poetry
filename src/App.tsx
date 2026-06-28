@@ -1,86 +1,82 @@
 import { useState, useEffect } from 'react';
 import { checkPoem } from './utils/rhythmEngine';
-import { detectProse, TEMPLATES } from './utils/poemParser';
+import { detectIntent } from './utils/intentDetector';
+import { TEMPLATES } from './utils/poemParser';
 import Header from './components/Header';
-import EditorPanel from './components/EditorPanel';
+import SmartComposer from './components/SmartComposer';
 import ResultsPanel from './components/ResultsPanel';
-import type { CheckResult } from './types';
+import GenerationPanel from './components/GenerationPanel';
+import type { CheckResult, PoemForm } from './types';
 
 export default function App() {
-  const [poetryText, setPoetryText] = useState<string>(TEMPLATES[0].content);
-  const [result, setResult] = useState<CheckResult | null>(null);
-  const [activeTemplate, setActiveTemplate] = useState<number>(0);
-  const [isProseDetected, setIsProseDetected] = useState<boolean>(false);
+  const [inputText, setInputText] = useState<string>(TEMPLATES[0].content);
+  const [checkResult, setCheckResult] = useState<CheckResult | null>(null);
+  const [genRequest, setGenRequest] = useState<{ text: string; form: PoemForm } | null>(null);
 
-  const [geminiApiKey, setGeminiApiKey] = useState<string>(() => {
+  const [apiKey, setApiKey] = useState<string>(() => {
     return localStorage.getItem('gemini_api_key') || import.meta.env.VITE_GEMINI_API_KEY || '';
   });
 
-  // Run checkPoem whenever text changes
-  useEffect(() => {
-    if (poetryText.trim()) {
-      setResult(checkPoem(poetryText));
-      setIsProseDetected(detectProse(poetryText));
-    } else {
-      setResult(null);
-      setIsProseDetected(false);
-    }
-  }, [poetryText]);
+  const intent = detectIntent(inputText);
 
-  const handleTemplateClick = (index: number) => {
-    setActiveTemplate(index);
-    setPoetryText(TEMPLATES[index].content);
-  };
+  // Live 格律 check whenever the input looks like a complete poem.
+  useEffect(() => {
+    if (intent.kind === 'poem') {
+      setCheckResult(checkPoem(inputText));
+    } else {
+      setCheckResult(null);
+    }
+  }, [inputText, intent.kind]);
 
   const handleTextChange = (text: string) => {
-    setActiveTemplate(-1);
-    setPoetryText(text);
+    setInputText(text);
+    setGenRequest(null);
   };
 
-  const handleClear = () => {
-    setActiveTemplate(-1);
-    setPoetryText('');
+  const handleApiKeyChange = (key: string) => {
+    setApiKey(key);
+    if (key.trim()) {
+      localStorage.setItem('gemini_api_key', key);
+    }
   };
 
-  const handleRecheck = () => {
-    setResult(checkPoem(poetryText));
-  };
-
-  const handleQuickConvert = () => {
-    setTimeout(() => {
-      document.getElementById('ai-assistant-card')?.scrollIntoView({ behavior: 'smooth' });
-    }, 100);
+  const handleGenerate = (form: PoemForm) => {
+    setGenRequest({ text: inputText, form });
   };
 
   const handleApplyPoem = (poem: string) => {
-    setPoetryText(poem);
-    setActiveTemplate(-1);
+    setInputText(poem);
+    setGenRequest(null);
   };
 
   return (
     <div className="app-container">
       <Header />
 
-      <main className="panel-grid">
-        <EditorPanel
-          poetryText={poetryText}
-          activeTemplate={activeTemplate}
-          isProseDetected={isProseDetected}
+      <main className="composer-flow">
+        <SmartComposer
+          inputText={inputText}
+          intent={intent}
+          apiKey={apiKey}
           templates={TEMPLATES}
           onTextChange={handleTextChange}
-          onTemplateClick={handleTemplateClick}
-          onClear={handleClear}
-          onRecheck={handleRecheck}
-          onQuickConvert={handleQuickConvert}
+          onApiKeyChange={handleApiKeyChange}
+          onGenerate={handleGenerate}
         />
 
-        <ResultsPanel
-          result={result}
-          poetryText={poetryText}
-          geminiApiKey={geminiApiKey}
-          onApiKeyChange={setGeminiApiKey}
-          onApplyPoem={handleApplyPoem}
-        />
+        {genRequest && (
+          <GenerationPanel
+            key={`${genRequest.form}|${genRequest.text}`}
+            sourceText={genRequest.text}
+            form={genRequest.form}
+            apiKey={apiKey}
+            onApplyPoem={handleApplyPoem}
+          />
+        )}
+
+        {!genRequest && intent.kind === 'poem' && checkResult && (
+          <ResultsPanel result={checkResult} />
+        )}
       </main>
 
       <footer>

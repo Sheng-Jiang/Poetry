@@ -1106,3 +1106,200 @@ footer a:hover {
     font-size: 1.1rem !important;
   }
 }
+
+/* ============================================================
+   Smart Composer — single intelligent input flow (Milestone 2)
+   ============================================================ */
+
+.composer-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+  max-width: 880px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.composer-card {
+  gap: 1rem;
+}
+
+.composer-hint {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.composer-textarea {
+  min-height: 150px;
+  font-size: 1.05rem;
+  line-height: 1.9;
+}
+
+/* ── Live intent banner ── */
+.intent-banner {
+  border-radius: 12px;
+  padding: 0.85rem 1rem;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  border: 1px solid transparent;
+  transition: background 0.25s ease, border-color 0.25s ease;
+}
+
+.intent-msg strong {
+  color: var(--accent-gold-hover);
+}
+
+.intent-empty {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.08);
+  color: var(--text-secondary);
+}
+
+.intent-prose {
+  background: rgba(212, 177, 112, 0.08);
+  border-color: rgba(212, 177, 112, 0.35);
+  color: var(--text-primary);
+}
+
+.intent-poem {
+  background: rgba(74, 222, 128, 0.08);
+  border-color: rgba(74, 222, 128, 0.35);
+  color: var(--text-primary);
+}
+
+.intent-too-long {
+  background: rgba(248, 113, 113, 0.08);
+  border-color: rgba(248, 113, 113, 0.35);
+}
+
+.intent-warn {
+  color: #fca5a5;
+}
+
+/* ── Inline text-style buttons ── */
+.link-button {
+  align-self: flex-start;
+  background: none;
+  border: none;
+  color: var(--accent-gold);
+  font-size: 0.85rem;
+  cursor: pointer;
+  padding: 0.25rem 0;
+  transition: color 0.2s ease;
+}
+
+.link-button:hover {
+  color: var(--accent-gold-hover);
+}
+
+/* ── Generator (form chooser + API key) ── */
+.generator-area {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(212, 177, 112, 0.18);
+  border-radius: 12px;
+}
+
+.generator-label {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.form-button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.form-button {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 0.95rem;
+  letter-spacing: 0.08em;
+  padding: 0.45rem 1.1rem;
+  border-radius: 10px;
+  border: 1px solid rgba(212, 177, 112, 0.4);
+  background: rgba(212, 177, 112, 0.08);
+  color: var(--accent-gold-hover);
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.form-button:hover {
+  background: rgba(212, 177, 112, 0.22);
+  transform: translateY(-1px);
+}
+
+.form-button-suggested {
+  border-color: var(--accent-gold);
+  background: rgba(212, 177, 112, 0.25);
+  box-shadow: 0 0 0 1px rgba(212, 177, 112, 0.3), 0 6px 16px -8px rgba(212, 177, 112, 0.5);
+}
+
+.apikey-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.apikey-hint {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.apikey-input-row {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.apikey-input-row .ai-input {
+  max-width: 320px;
+}
+
+.apikey-input-row a {
+  font-size: 0.75rem;
+  color: var(--accent-gold);
+}
+
+/* ── Collapsible templates ── */
+.templates-zone {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+/* ── Generation panel extras ── */
+.mood-tag {
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.generation-error {
+  color: var(--tone-ze);
+  font-size: 0.85rem;
+}
+
+.generation-actions {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 640px) {
+  .generator-area {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .form-button {
+    flex: 1 1 40%;
+    text-align: center;
+  }
+}

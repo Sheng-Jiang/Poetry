@@ -1,0 +1,7 @@
+#!/bin/sh
+# Run the rhythm-engine test suite before anything leaves the machine.
+# Wired automatically by the `prepare` npm script (core.hooksPath=.githooks).
+
+echo "▶ pre-push: engine tests"
+npm run test || { echo "✗ engine tests failed — push aborted"; exit 1; }
+echo "✓ pre-push passed"

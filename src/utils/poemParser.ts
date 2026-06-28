@@ -1,32 +1,6 @@
 import type { Template } from '../types';
 
 /**
- * Detects whether the input text appears to be modern prose
- * rather than classical poetry (triggers the AI converter offer).
- */
-export function detectProse(text: string): boolean {
-  if (!text.trim()) return false;
-  const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
-  if (lines.length === 0) return false;
-
-  for (const line of lines) {
-    const chineseChars = line.replace(/[^\u4e00-\u9fa5]/g, '');
-    if (chineseChars.length > 12) return true;
-  }
-
-  const lengths = lines
-    .map(line => line.replace(/[^\u4e00-\u9fa5]/g, '').length)
-    .filter(len => len > 0);
-
-  if (lengths.length > 0) {
-    const isStandard = lengths.every(len => len === 5 || len === 7);
-    if (!isStandard) return true;
-  }
-
-  return false;
-}
-
-/**
  * Extracts the raw poem text from a Gemini-generated markdown response.
  * Looks for `### 格律诗作` section and pulls Chinese text lines.
  */

@@ -1,0 +1,8 @@
+#!/bin/sh
+# Fast feedback before code is committed: lint + typecheck.
+# Wired automatically by the `prepare` npm script (core.hooksPath=.githooks).
+
+echo "▶ pre-commit: oxlint + tsc"
+npm run lint || { echo "✗ lint failed — commit aborted"; exit 1; }
+npm run typecheck || { echo "✗ typecheck failed — commit aborted"; exit 1; }
+echo "✓ pre-commit passed"
