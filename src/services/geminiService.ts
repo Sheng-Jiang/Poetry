@@ -1,5 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
-import type { PoemForm, AgenticIteration } from '../types';
+import type { PoemForm, AgenticIteration, PoemReference } from '../types';
 import { FORM_LABELS } from '../types';
 
 const MODEL = 'gemini-2.5-flash';
@@ -56,13 +56,51 @@ export async function detectMood(apiKey: string, text: string): Promise<string> 
 }
 
 /**
- * Builds the initial poem generation prompt.
+ * Best-effort RAG retrieval of classical lines closest to the user's text.
+ * Returns [] on any failure so generation can proceed ungrounded.
  */
-export function buildGeneratePrompt(text: string, form: PoemForm): string {
+export async function retrieveSimilar(
+  text: string,
+  topK = 5
+): Promise<PoemReference[]> {
+  try {
+    const res = await fetch(`${API_BASE}/retrieve`, {
+      method: 'POST',
+      headers: proxyHeaders(),
+      body: JSON.stringify({ text, topK }),
+    });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { results?: PoemReference[] };
+    return Array.isArray(data.results) ? data.results : [];
+  } catch {
+    return [];
+  }
+}
+
+function buildReferenceBlock(references: PoemReference[]): string {
+  if (references.length === 0) return '';
+  const lines = references
+    .map((r) => `- 「${r.text}」——${r.dynasty}·${r.author}《${r.title}》`)
+    .join('\n');
+  return `
+
+【意境相近的古人诗句（仅供借鉴其意象、用词与情感，切勿照抄原句）】：
+${lines}`;
+}
+
+/**
+ * Builds the initial poem generation prompt, optionally grounded on retrieved
+ * classical lines (RAG).
+ */
+export function buildGeneratePrompt(
+  text: string,
+  form: PoemForm,
+  references: PoemReference[] = []
+): string {
   return `请根据用户输入文本所表达的意境、情感、画面与心境，为其创作一首严格符合古典格律的传统近体诗。
 
 【输入文本】：
-"${text}"
+"${text}"${buildReferenceBlock(references)}
 
 【创作要求】：
 - 目标诗体：${FORM_LABELS[form] || form}

@@ -5,6 +5,7 @@ import {
   buildCorrectionPrompt,
   generateStream,
   generateContent,
+  retrieveSimilar,
 } from './geminiService';
 import type { PoemForm, AgenticLoopProgress, AgenticLoopResult, AgenticIteration } from '../types';
 
@@ -27,17 +28,31 @@ export async function runAgenticLoop(
 ): Promise<AgenticLoopResult> {
   const iterations: AgenticIteration[] = [];
 
+  // --- Round 0: RAG retrieval (best-effort grounding) ---
+  onProgress({
+    currentRound: 1,
+    maxRounds: MAX_RETRIES + 1,
+    status: 'retrieving',
+    message: '正在检索意境相近的古人诗句…',
+    iterations: [],
+    streamedMarkdown: '',
+  });
+
+  const references = await retrieveSimilar(inputText);
+
   // --- Round 1: Initial generation with streaming ---
   onProgress({
     currentRound: 1,
     maxRounds: MAX_RETRIES + 1,
     status: 'generating',
-    message: '正在根据意境琢磨字词与格律…',
+    message: references.length
+      ? `已借鉴 ${references.length} 句古人佳作，正在琢磨字词与格律…`
+      : '正在根据意境琢磨字词与格律…',
     iterations: [],
     streamedMarkdown: '',
   });
 
-  const prompt = buildGeneratePrompt(inputText, form);
+  const prompt = buildGeneratePrompt(inputText, form, references);
   let fullMarkdown = '';
 
   try {
@@ -98,6 +113,7 @@ export async function runAgenticLoop(
       iterations,
       totalRounds: 1,
       isFullyValid: true,
+      references,
     };
   }
 
@@ -177,6 +193,7 @@ export async function runAgenticLoop(
         iterations,
         totalRounds: round,
         isFullyValid: true,
+        references,
       };
     }
 
@@ -205,5 +222,6 @@ export async function runAgenticLoop(
     iterations,
     totalRounds: iterations.length,
     isFullyValid: false,
+    references,
   };
 }
