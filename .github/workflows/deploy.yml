@@ -84,9 +84,14 @@ jobs:
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
 
+      # Deploy firestore RULES only — not indexes. firebase-tools can't diff an
+      # existing *vector* index, so it retries the create and fails with 409,
+      # aborting the whole deploy. The poem_lines vector index is a one-time
+      # manual creation (see DEPLOY.md §7); index changes are deployed by hand
+      # with `firebase deploy --only firestore:indexes`.
       - name: Deploy to Firebase
         run: |
           npx --yes firebase-tools@latest deploy \
-            --only hosting,functions,firestore \
+            --only hosting,functions,firestore:rules \
             --project poetry-500709 \
             --non-interactive --force
