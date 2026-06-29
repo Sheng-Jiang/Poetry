@@ -42,16 +42,24 @@ export async function* stream(prompt: string): AsyncGenerator<string> {
   }
 }
 
-/** Embeds a single text into an EMBED_DIM-length vector (for RAG retrieval). */
-export async function embed(text: string): Promise<number[]> {
+/** Embeds a batch of texts; returns one EMBED_DIM-length vector per input. */
+export async function embedBatch(texts: string[]): Promise<number[][]> {
   const res = await getAI().models.embedContent({
     model: EMBED_MODEL,
-    contents: text,
+    contents: texts,
     config: { outputDimensionality: EMBED_DIM },
   });
-  const values = res.embeddings?.[0]?.values;
-  if (!values || values.length === 0) {
-    throw new Error('嵌入向量生成失败');
+  const embeddings = res.embeddings ?? [];
+  if (embeddings.length !== texts.length) {
+    throw new Error(`嵌入数量不匹配: 期望 ${texts.length}, 实际 ${embeddings.length}`);
   }
-  return values;
+  return embeddings.map((e) => {
+    if (!e.values || e.values.length === 0) throw new Error('空嵌入向量');
+    return e.values;
+  });
+}
+
+/** Embeds a single text into an EMBED_DIM-length vector (for RAG retrieval). */
+export async function embed(text: string): Promise<number[]> {
+  return (await embedBatch([text]))[0];
 }
