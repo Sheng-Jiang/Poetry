@@ -120,11 +120,22 @@ const GenerationPanel: React.FC<GenerationPanelProps> = ({
       {progress && (
         <div className="agentic-loop-panel">
           <div className="agentic-progress-container">
-            <div className="agentic-progress-track">
-              <div
-                className={`agentic-progress-fill ${getProgressBarClass()}`}
-                style={{ width: `${getProgressPercent()}%` }}
-              />
+            <div className="agentic-progress-rail">
+              <div className="agentic-progress-track">
+                <div
+                  className={`agentic-progress-fill ${getProgressBarClass()}`}
+                  style={{ width: `${getProgressPercent()}%` }}
+                />
+              </div>
+              {/* 一马当先 — a horse gallops in place at the finish line. */}
+              <span
+                className={`progress-horse ${running ? 'is-galloping' : ''} ${
+                  progress.status === 'done' ? 'has-arrived' : ''
+                }`}
+                aria-hidden="true"
+              >
+                <span className="progress-horse-body">🐎</span>
+              </span>
             </div>
             <div className="agentic-progress-label">
               {running && (

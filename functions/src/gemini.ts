@@ -22,11 +22,18 @@ function getAI(): GoogleGenAI {
   return ai;
 }
 
+// gemini-2.5-flash thinks by default, which adds ~10–30s of latency per call and
+// delays the first streamed byte (so the Hosting 60s proxy cap can 502 us before
+// any output flushes). 格律 accuracy is recovered by the agentic correction loop,
+// so we disable thinking outright for a much faster, reliably-streaming response.
+const NO_THINKING = { thinkingConfig: { thinkingBudget: 0 } } as const;
+
 /** Single-shot completion (used for correction rounds and mood detection). */
 export async function complete(prompt: string): Promise<string> {
   const res = await getAI().models.generateContent({
     model: MODEL,
     contents: prompt,
+    config: NO_THINKING,
   });
   return res.text ?? '';
 }
@@ -36,6 +43,7 @@ export async function* stream(prompt: string): AsyncGenerator<string> {
   const responseStream = await getAI().models.generateContentStream({
     model: MODEL,
     contents: prompt,
+    config: NO_THINKING,
   });
   for await (const chunk of responseStream) {
     if (chunk.text) yield chunk.text;
