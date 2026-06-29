@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import MarkdownRenderer from './MarkdownRenderer';
 import { runAgenticLoop } from '../services/agenticLoop';
-import { detectMood } from '../services/geminiService';
+import { detectMood, logGeneration } from '../services/geminiService';
 import { extractPoem } from '../utils/poemParser';
 import { FORM_LABELS } from '../types';
 import type { PoemForm, AgenticLoopProgress } from '../types';
@@ -50,8 +50,19 @@ const GenerationPanel: React.FC<GenerationPanelProps> = ({
       const result = await runAgenticLoop(apiKey, sourceText, form, setProgress);
       setFinalMarkdown(result.fullMarkdown);
       setFinished(true);
+
+      // HITL flywheel: record the full generate→verify→fix chain (best-effort).
+      logGeneration({
+        inputText: sourceText,
+        form,
+        finalPoem: result.finalPoem,
+        fullMarkdown: result.fullMarkdown,
+        iterations: result.iterations,
+        totalRounds: result.totalRounds,
+        isFullyValid: result.isFullyValid,
+      });
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : '生成失败，请检查 API Key 或网络连接。');
+      setError(err instanceof Error ? err.message : '生成失败，请稍后重试或检查网络连接。');
     } finally {
       setRunning(false);
     }

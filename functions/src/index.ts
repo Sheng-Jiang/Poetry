@@ -1,0 +1,161 @@
+import { onRequest, type Request } from 'firebase-functions/v2/https';
+import { setGlobalOptions } from 'firebase-functions/v2';
+import { defineSecret } from 'firebase-functions/params';
+import { initializeApp } from 'firebase-admin/app';
+import { getFirestore, FieldValue } from 'firebase-admin/firestore';
+import type { Response } from 'express';
+import { complete, stream } from './gemini.js';
+
+const GEMINI_KEY = defineSecret('GEMINI_KEY');
+
+// Each generation issues up to ~4 Gemini calls (1 generate + up to 2 corrections
+// + 1 mood). 150 calls/day ≈ ~30 generations per client — tune as traffic grows.
+const DAILY_CALL_LIMIT = 150;
+
+// Cap request bodies so a single client can't push huge payloads to /log.
+const MAX_BODY_BYTES = 64 * 1024;
+
+setGlobalOptions({ region: 'asia-east1', maxInstances: 10 });
+
+initializeApp();
+const db = getFirestore();
+
+function clientIdOf(req: Request): string {
+  const header = req.get('x-client-id');
+  if (header && header.length <= 128) return header;
+  return req.ip || 'anon';
+}
+
+/**
+ * Per-client, per-day Gemini call budget enforced via a Firestore transaction.
+ * Returns true if the call is allowed (and increments the counter).
+ */
+async function allowCall(clientId: string): Promise<boolean> {
+  const day = new Date().toISOString().slice(0, 10); // YYYY-MM-DD (UTC)
+  const ref = db.collection('rate_limits').doc(`${clientId}_${day}`);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const count = (snap.exists ? (snap.data()?.count as number) : 0) ?? 0;
+    if (count >= DAILY_CALL_LIMIT) return false;
+    tx.set(
+      ref,
+      { count: count + 1, day, updatedAt: FieldValue.serverTimestamp() },
+      { merge: true }
+    );
+    return true;
+  });
+}
+
+function tooBig(req: Request): boolean {
+  const len = Number(req.get('content-length') || 0);
+  return len > MAX_BODY_BYTES;
+}
+
+function getPrompt(req: Request): string | null {
+  const prompt = (req.body as { prompt?: unknown })?.prompt;
+  return typeof prompt === 'string' && prompt.trim() ? prompt : null;
+}
+
+/** SSE streaming endpoint: POST /api/generate { prompt } */
+async function handleGenerate(req: Request, res: Response): Promise<void> {
+  const prompt = getPrompt(req);
+  if (!prompt) {
+    res.status(400).json({ error: '缺少 prompt' });
+    return;
+  }
+  if (!(await allowCall(clientIdOf(req)))) {
+    res.status(429).json({ error: '今日生成次数已达上限，请明日再来。' });
+    return;
+  }
+
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
+
+  try {
+    for await (const text of stream(prompt)) {
+      res.write(`data: ${JSON.stringify({ text })}\n\n`);
+    }
+    res.write('data: [DONE]\n\n');
+  } catch (err) {
+    const message = err instanceof Error ? err.message : '生成失败';
+    res.write(`data: ${JSON.stringify({ error: message })}\n\n`);
+  } finally {
+    res.end();
+  }
+}
+
+/** Non-streaming endpoint: POST /api/complete { prompt } (corrections + mood). */
+async function handleComplete(req: Request, res: Response): Promise<void> {
+  const prompt = getPrompt(req);
+  if (!prompt) {
+    res.status(400).json({ error: '缺少 prompt' });
+    return;
+  }
+  if (!(await allowCall(clientIdOf(req)))) {
+    res.status(429).json({ error: '今日生成次数已达上限，请明日再来。' });
+    return;
+  }
+  try {
+    const text = await complete(prompt);
+    res.json({ text });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : '生成失败';
+    res.status(502).json({ error: message });
+  }
+}
+
+/** HITL log endpoint: POST /api/log { ...generation record }. Best-effort. */
+async function handleLog(req: Request, res: Response): Promise<void> {
+  const b = (req.body ?? {}) as Record<string, unknown>;
+  try {
+    await db.collection('poems').add({
+      clientId: clientIdOf(req),
+      inputText: typeof b.inputText === 'string' ? b.inputText.slice(0, 4000) : '',
+      form: typeof b.form === 'string' ? b.form : '',
+      finalPoem: typeof b.finalPoem === 'string' ? b.finalPoem.slice(0, 2000) : '',
+      fullMarkdown:
+        typeof b.fullMarkdown === 'string' ? b.fullMarkdown.slice(0, 16000) : '',
+      iterations: Array.isArray(b.iterations) ? b.iterations.slice(0, 10) : [],
+      totalRounds: typeof b.totalRounds === 'number' ? b.totalRounds : 0,
+      isFullyValid: b.isFullyValid === true,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    res.json({ ok: true });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'log failed';
+    res.status(500).json({ error: message });
+  }
+}
+
+/**
+ * Single 2nd-gen function, fronted by a Firebase Hosting rewrite (/api/** → api),
+ * so the SPA calls it same-origin (no CORS). Routes on the last path segment.
+ */
+export const api = onRequest({ secrets: [GEMINI_KEY] }, async (req, res) => {
+  if (req.method !== 'POST') {
+    res.status(405).json({ error: 'Method Not Allowed' });
+    return;
+  }
+  if (tooBig(req)) {
+    res.status(413).json({ error: '请求体过大' });
+    return;
+  }
+
+  const route = req.path.split('/').filter(Boolean).pop();
+  switch (route) {
+    case 'generate':
+      await handleGenerate(req, res);
+      return;
+    case 'complete':
+    case 'mood':
+      await handleComplete(req, res);
+      return;
+    case 'log':
+      await handleLog(req, res);
+      return;
+    default:
+      res.status(404).json({ error: `未知接口: ${route ?? ''}` });
+  }
+});

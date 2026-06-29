@@ -4,6 +4,51 @@
 
 ---
 
+## 后端：Gemini 代理与 HITL 日志 (Cloud Functions)
+
+> 自 Phase A 起，AI 赋诗不再要求用户自带 API Key——前端默认调用同源代理
+> `/api/*`（由 Firebase Hosting 重写到 `asia-east1` 的 `api` 云函数），密钥保存在
+> 服务端的 Secret Manager 中。每次生成的「输入 → AI 候选 → 最终结果」链路会写入
+> Firestore `poems` 集合，作为后续数据飞轮的燃料。
+
+### 1. 一次性：设置 Gemini 密钥（仅你本人可执行）
+```bash
+firebase functions:secrets:set GEMINI_KEY
+# 按提示粘贴你的 Gemini API Key（来自 https://aistudio.google.com/）
+```
+密钥只存于 Secret Manager，永远不会下发到浏览器。轮换密钥时重复此命令即可。
+
+### 2. 首次部署的前置条件
+首次部署云函数时，需确保项目已启用相关 API，且部署所用的服务账号具备权限：
+- 启用 API：Cloud Functions、Cloud Run、Cloud Build、Artifact Registry、
+  Secret Manager、Firestore。
+- 在 [Firestore 控制台](https://console.firebase.google.com/) 创建一个
+  **Native 模式** 数据库（区域建议 `asia-east1` 就近）。
+- 部署用的服务账号（`FIREBASE_SERVICE_ACCOUNT`）需包含
+  `Cloud Functions Admin`、`Cloud Run Admin`、`Service Account User`、
+  `Secret Manager Secret Accessor` 等角色。
+
+### 3. 部署（CI 会自动执行，本地手动等价命令）
+```bash
+npm run build                         # 前端 → dist/
+npm ci --prefix functions             # 安装云函数依赖
+firebase deploy --only hosting,functions,firestore --project poetry-500709
+```
+推送到 `main` 时，GitHub Actions（`.github/workflows/deploy.yml`）会自动完成
+以上 Hosting + Functions + Firestore 规则的整体部署。
+
+### 4. 本地开发
+`npm run dev` 不会启动云函数，此时 `/api/*` 不存在。本地调试 AI 赋诗有两种方式：
+- 在前端「高级」入口填入自己的 Gemini API Key（走直连 Gemini 的回退路径）；或
+- 运行 `firebase emulators:start --only functions,firestore` 并配合
+  `firebase serve` 走同源代理。
+
+### 5. 调整免费额度
+公共额度默认 **每客户端每日 150 次模型调用（≈30 次生成）**，定义在
+`functions/src/index.ts` 的 `DAILY_CALL_LIMIT`。超额时前端会提示用户改用自带 Key。
+
+---
+
 ## 选项一：Google Firebase Hosting (推荐)
 
 Firebase Hosting 与 Google Cloud 生态无缝集成，提供免费的 CDN、自定义域名和 SSL 证书，非常适合作为本项目的云端发布方案。

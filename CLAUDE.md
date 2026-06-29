@@ -4,10 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-声律华章 — a client-only web app that validates classical Chinese poetry (近体诗) against
+声律华章 — a web app that validates classical Chinese poetry (近体诗) against
 *Pingshui Yun* (《平水韵》) rhyme/tone rules, and uses Gemini to convert modern prose into
-格律-compliant poems. All logic runs in the browser with zero server compute. UI strings,
-comments, and docs are in Chinese.
+格律-compliant poems. The rhythm engine runs entirely in the browser; Gemini calls go
+through a thin backend proxy (Phase A) so the API key lives server-side and every
+generation is logged for the HITL data flywheel. UI strings, comments, and docs are in Chinese.
 
 ## Commands
 
@@ -31,10 +32,11 @@ failure) through `tsx`. Add cases there when you touch the engine.
 - **PostToolUse hook** in `.claude/settings.json`: auto-runs `npm run test` whenever
   `rhythmEngine.ts`, `poemParser.ts`, or `pingshui.ts` is edited — engine regressions surface
   immediately during a session.
-- **CI/CD** `.github/workflows/deploy.yml`: push to `main` → `npm run check` → build →
-  deploy to Firebase Hosting (`poetry-500709`). Needs repo secret `FIREBASE_SERVICE_ACCOUNT`
-  (see README). Manual fallback: `npm run build && firebase deploy --only hosting`.
-  `DEPLOY.md` has the full deploy guide.
+- **CI/CD** `.github/workflows/deploy.yml`: push to `main` → `npm run check` → build
+  frontend + `functions/` → deploy Hosting + Functions + Firestore rules (`poetry-500709`).
+  Needs repo secret `FIREBASE_SERVICE_ACCOUNT`; the backend `GEMINI_KEY` is a Secret Manager
+  secret set via `firebase functions:secrets:set GEMINI_KEY` (not in CI). `DEPLOY.md` has the
+  full guide.
 
 ## Architecture
 
@@ -89,10 +91,28 @@ The app is a single vertical flow centered on one smart input box.
   the finished poem back into the composer for live re-checking.
 - `ResultsPanel.tsx` is now just the check report (form, rhyme, `PoemRenderer`, errors).
 
+### 4. The backend proxy (`functions/`, Phase A)
+A single 2nd-gen Cloud Function `api` (region `asia-east1`), fronted by a Firebase Hosting
+rewrite (`/api/**` → `api`) so the SPA calls it **same-origin** (no CORS).
+- Routes by last path segment: `/api/generate` (SSE stream), `/api/complete` (corrections),
+  `/api/mood`, `/api/log`. `generate`/`complete`/`mood` relay a client-built `{ prompt }` to
+  Gemini — **prompts are still built client-side** in `geminiService.ts`; the function is a
+  dumb relay. The agentic loop and `checkPoem` stay in the browser.
+- Gemini key from the `GEMINI_KEY` Secret Manager secret (never shipped to the client).
+- Per-client/day Gemini call budget (`DAILY_CALL_LIMIT`, Firestore transaction).
+- `/api/log` writes the HITL record (input → `iterations[]` chain → final) to the Firestore
+  `poems` collection. `firestore.rules` denies all client access — only the Admin SDK writes.
+- Client dual-path: `geminiService.ts` uses the proxy by default, but if the user supplies a
+  personal key (`localStorage('gemini_api_key')` / `VITE_GEMINI_API_KEY`) it calls Gemini
+  directly. `npm run dev` has no proxy, so local AI testing needs either a personal key or the
+  Firebase emulators.
+
 ## Conventions & gotchas
 
-- The Gemini API key is **user-supplied at runtime**, read from `localStorage('gemini_api_key')`
-  with fallback to `import.meta.env.VITE_GEMINI_API_KEY` (`.env`, gitignored). No server proxy.
+- The Gemini API key normally lives **server-side** in the `GEMINI_KEY` secret; the client
+  calls the `/api/*` proxy. A user-supplied key (`localStorage('gemini_api_key')` →
+  `import.meta.env.VITE_GEMINI_API_KEY`, `.env` gitignored) is an **optional** power-user
+  override that switches `geminiService.ts` to call Gemini directly.
 - Types live in `src/types/index.ts`, which re-exports the engine's result types — keep the
   engine as the source of truth for `CheckResult`/`CharDetails`/`LineDetails`.
 - `src/data/pingshui.ts` is large generated data; loading/editing it is expensive — avoid

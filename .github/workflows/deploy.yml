@@ -1,7 +1,10 @@
-name: Build & Deploy to Firebase Hosting
+name: Build & Deploy to Firebase
 
-# Auto-deploys poetry-500709.web.app on every push to main.
+# Auto-deploys poetry-500709.web.app (Hosting + Functions + Firestore rules) on
+# every push to main.
 # Requires one repo secret: FIREBASE_SERVICE_ACCOUNT (see README "Automation").
+# The GEMINI_KEY backend secret is managed separately via
+# `firebase functions:secrets:set GEMINI_KEY` (see DEPLOY.md).
 
 on:
   push:
@@ -29,16 +32,25 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Install functions dependencies
+        run: npm ci --prefix functions
+
       - name: Lint, typecheck & engine tests
         run: npm run check
 
-      - name: Build
+      - name: Build frontend
         run: npm run build
 
-      - name: Deploy to Firebase Hosting
-        uses: FirebaseExtended/action-hosting-deploy@v0
-        with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          projectId: poetry-500709
-          channelId: live
+      - name: Build functions
+        run: npm run build --prefix functions
+
+      - name: Deploy Hosting, Functions & Firestore rules
+        run: |
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx --yes firebase-tools@latest deploy \
+            --only hosting,functions,firestore \
+            --project poetry-500709 \
+            --non-interactive --force
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
