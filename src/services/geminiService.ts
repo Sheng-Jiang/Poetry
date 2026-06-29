@@ -3,6 +3,10 @@ import type { PoemForm, AgenticIteration, PoemReference } from '../types';
 import { FORM_LABELS } from '../types';
 
 const MODEL = 'gemini-2.5-flash';
+// Disable gemini-2.5-flash's default thinking: it adds ~10–30s/call and delays
+// the first streamed byte. The agentic loop recovers any 格律 accuracy. Mirrors
+// the backend proxy (functions/src/gemini.ts) so the personal-key path is as fast.
+const NO_THINKING = { thinkingConfig: { thinkingBudget: 0 } } as const;
 // Same-origin proxy (Firebase Hosting rewrites /api/** → the `api` Cloud Function).
 const API_BASE = '/api';
 
@@ -176,6 +180,7 @@ export async function generateStream(
     const responseStream = await ai.models.generateContentStream({
       model: MODEL,
       contents: prompt,
+      config: NO_THINKING,
     });
     let accumulated = '';
     for await (const chunk of responseStream) {
@@ -249,6 +254,7 @@ async function complete(
     const response = await ai.models.generateContent({
       model: MODEL,
       contents: prompt,
+      config: NO_THINKING,
     });
     return response.text ?? '';
   }

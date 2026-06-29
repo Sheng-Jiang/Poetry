@@ -858,6 +858,57 @@ footer a:hover {
   50% { opacity: 0.7; }
 }
 
+/* 一马当先 — galloping horse that rides the leading edge of the progress bar */
+.agentic-progress-rail {
+  position: relative;
+  padding-top: 26px; /* headroom so the horse sits above the track, unclipped */
+}
+
+.progress-horse {
+  position: absolute;
+  bottom: 4px; /* perch just above the 6px track */
+  right: 0; /* park at the finish line — the right end of the bar */
+  pointer-events: none;
+  z-index: 1;
+}
+
+.progress-horse-body {
+  display: inline-block;
+  font-size: 1.7rem;
+  line-height: 1;
+  transform: scaleX(-1); /* face right — the direction of travel */
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45));
+}
+
+.progress-horse.is-galloping .progress-horse-body {
+  animation: horse-gallop 0.42s ease-in-out infinite;
+}
+
+.progress-horse.has-arrived .progress-horse-body {
+  animation: horse-cheer 0.6s ease-out;
+}
+
+@keyframes horse-gallop {
+  0%, 100% { transform: scaleX(-1) translateY(0) rotate(0deg); }
+  25%      { transform: scaleX(-1) translateY(-3px) rotate(-5deg); }
+  50%      { transform: scaleX(-1) translateY(0) rotate(0deg); }
+  75%      { transform: scaleX(-1) translateY(-2px) rotate(4deg); }
+}
+
+@keyframes horse-cheer {
+  0%   { transform: scaleX(-1) translateY(0) rotate(0deg); }
+  40%  { transform: scaleX(-1) translateY(-9px) rotate(-8deg); }
+  100% { transform: scaleX(-1) translateY(0) rotate(0deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress-horse { transition: none; }
+  .progress-horse.is-galloping .progress-horse-body,
+  .progress-horse.has-arrived .progress-horse-body {
+    animation: none;
+  }
+}
+
 /* Status label */
 .agentic-progress-label {
   font-size: 0.8rem;
