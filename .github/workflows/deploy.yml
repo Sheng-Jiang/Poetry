@@ -84,14 +84,29 @@ jobs:
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
 
-      # Deploy firestore RULES only — not indexes. firebase-tools can't diff an
-      # existing *vector* index, so it retries the create and fails with 409,
-      # aborting the whole deploy. The poem_lines vector index is a one-time
-      # manual creation (see DEPLOY.md §7); index changes are deployed by hand
-      # with `firebase deploy --only firestore:indexes`.
-      - name: Deploy to Firebase
+      # Deploy hosting FIRST and on its own, so the frontend always releases even
+      # if the functions deploy later hiccups. (Previously a transient functions
+      # 409 aborted the whole deploy before hosting's release step, leaving a
+      # stale frontend live.)
+      - name: Deploy Hosting
         run: |
           npx --yes firebase-tools@latest deploy \
-            --only hosting,functions,firestore:rules \
+            --only hosting \
             --project poetry-500709 \
             --non-interactive --force
+
+      # Functions + firestore RULES only (NOT indexes — firebase-tools can't diff
+      # an existing vector index and 409s; the poem_lines index is a one-time
+      # manual `firebase deploy --only firestore:indexes`, see DEPLOY.md §7).
+      # Retry the transient "409 unable to queue the operation" on the api function.
+      - name: Deploy Functions & Firestore rules
+        run: |
+          n=0
+          until npx --yes firebase-tools@latest deploy \
+            --only functions,firestore:rules \
+            --project poetry-500709 \
+            --non-interactive --force; do
+            n=$((n+1))
+            if [ "$n" -ge 3 ]; then echo "functions deploy failed after $n attempts"; exit 1; fi
+            echo "functions deploy attempt $n failed; retrying in 30s…"; sleep 30
+          done
