@@ -88,12 +88,24 @@ jobs:
       # if the functions deploy later hiccups. (Previously a transient functions
       # 409 aborted the whole deploy before hosting's release step, leaving a
       # stale frontend live.)
+      # Capture output so we can treat Firebase's benign "supplied version … is
+      # the current active version" 400 as a success: it just means the built
+      # frontend is byte-identical to what's already live (nothing to release).
+      # Without this, that no-op aborts the job before Functions ever deploys.
       - name: Deploy Hosting
         run: |
-          npx --yes firebase-tools@latest deploy \
+          set -o pipefail
+          if npx --yes firebase-tools@latest deploy \
             --only hosting \
             --project poetry-500709 \
-            --non-interactive --force
+            --non-interactive --force 2>&1 | tee hosting-deploy.log; then
+            exit 0
+          fi
+          if grep -q "is the current active version" hosting-deploy.log; then
+            echo "Hosting already up to date (frontend unchanged) — continuing."
+            exit 0
+          fi
+          echo "Hosting deploy failed for a real reason."; exit 1
 
       # Functions + firestore RULES only (NOT indexes — firebase-tools can't diff
       # an existing vector index and 409s; the poem_lines index is a one-time
