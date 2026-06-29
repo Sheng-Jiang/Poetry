@@ -4,7 +4,7 @@ import { runAgenticLoop } from '../services/agenticLoop';
 import { detectMood, logGeneration } from '../services/geminiService';
 import { extractPoem } from '../utils/poemParser';
 import { FORM_LABELS } from '../types';
-import type { PoemForm, AgenticLoopProgress } from '../types';
+import type { PoemForm, AgenticLoopProgress, PoemReference } from '../types';
 
 interface GenerationPanelProps {
   sourceText: string;
@@ -31,6 +31,7 @@ const GenerationPanel: React.FC<GenerationPanelProps> = ({
   const [finalMarkdown, setFinalMarkdown] = useState('');
   const [error, setError] = useState('');
   const [mood, setMood] = useState('');
+  const [references, setReferences] = useState<PoemReference[]>([]);
   const startedRef = useRef(false);
 
   const run = useCallback(async () => {
@@ -40,6 +41,7 @@ const GenerationPanel: React.FC<GenerationPanelProps> = ({
     setProgress(null);
     setFinalMarkdown('');
     setMood('');
+    setReferences([]);
 
     // Mood detection runs alongside generation purely for a nicer headline.
     detectMood(apiKey, sourceText)
@@ -49,6 +51,7 @@ const GenerationPanel: React.FC<GenerationPanelProps> = ({
     try {
       const result = await runAgenticLoop(apiKey, sourceText, form, setProgress);
       setFinalMarkdown(result.fullMarkdown);
+      setReferences(result.references);
       setFinished(true);
 
       // HITL flywheel: record the full generate→verify→fix chain (best-effort).
@@ -164,6 +167,22 @@ const GenerationPanel: React.FC<GenerationPanelProps> = ({
                 content={finalMarkdown || progress.streamedMarkdown}
               />
             </div>
+          )}
+
+          {finished && references.length > 0 && (
+            <details className="rag-references">
+              <summary>📜 本次创作借鉴的 {references.length} 句古人佳作（隔空对话）</summary>
+              <ul>
+                {references.map((r, i) => (
+                  <li key={i}>
+                    「{r.text}」
+                    <span className="rag-ref-meta">
+                      —— {r.dynasty}·{r.author}《{r.title}》
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </details>
           )}
 
           {!running && finished && (

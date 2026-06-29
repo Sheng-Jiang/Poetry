@@ -3,6 +3,11 @@ import { GoogleGenAI } from '@google/genai';
 // Server-side Gemini wrapper. The key is read from the GEMINI_KEY secret,
 // which Cloud Functions injects into process.env when the function declares it.
 const MODEL = 'gemini-2.5-flash';
+const EMBED_MODEL = 'gemini-embedding-001';
+
+// Firestore vector indexes cap at 2048 dims; 768 is the quality/size sweet spot.
+// Keep this in sync with the `dimension` in firestore.indexes.json.
+export const EMBED_DIM = 768;
 
 let ai: GoogleGenAI | null = null;
 
@@ -35,4 +40,18 @@ export async function* stream(prompt: string): AsyncGenerator<string> {
   for await (const chunk of responseStream) {
     if (chunk.text) yield chunk.text;
   }
+}
+
+/** Embeds a single text into an EMBED_DIM-length vector (for RAG retrieval). */
+export async function embed(text: string): Promise<number[]> {
+  const res = await getAI().models.embedContent({
+    model: EMBED_MODEL,
+    contents: text,
+    config: { outputDimensionality: EMBED_DIM },
+  });
+  const values = res.embeddings?.[0]?.values;
+  if (!values || values.length === 0) {
+    throw new Error('嵌入向量生成失败');
+  }
+  return values;
 }

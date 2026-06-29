@@ -92,13 +92,22 @@ The app is a single vertical flow centered on one smart input box.
   the finished poem back into the composer for live re-checking.
 - `ResultsPanel.tsx` is now just the check report (form, rhyme, `PoemRenderer`, errors).
 
-### 4. The backend proxy (`functions/`, Phase A)
+### 4. The backend proxy (`functions/`, Phase A + B)
 A single 2nd-gen Cloud Function `api` (region `asia-east1`), fronted by a Firebase Hosting
 rewrite (`/api/**` → `api`) so the SPA calls it **same-origin** (no CORS).
 - Routes by last path segment: `/api/generate` (SSE stream), `/api/complete` (corrections),
-  `/api/mood`, `/api/log`. `generate`/`complete`/`mood` relay a client-built `{ prompt }` to
-  Gemini — **prompts are still built client-side** in `geminiService.ts`; the function is a
-  dumb relay. The agentic loop and `checkPoem` stay in the browser.
+  `/api/mood`, `/api/retrieve` (RAG), `/api/log`. `generate`/`complete`/`mood` relay a
+  client-built `{ prompt }` to Gemini — **prompts are still built client-side** in
+  `geminiService.ts`; the function is a dumb relay. The agentic loop and `checkPoem` stay in
+  the browser.
+- **RAG (Phase B):** `/api/retrieve` embeds the query with `gemini-embedding-001` (768-dim,
+  to stay under Firestore's 2048 vector-index cap) and runs `findNearest` (COSINE) over the
+  `poem_lines` collection. The vector index is declared in `firestore.indexes.json`. The
+  collection is populated **once, offline** by `functions/scripts/embedCorpus.ts`
+  (`npm run embed` — 唐诗三百首 + 宋词三百首, traditional→simplified via opencc-js); that
+  script lives outside `src/` so it's not in the deployed function build. `agenticLoop` calls
+  `retrieveSimilar()` (best-effort, falls back to ungrounded on failure) and injects the
+  retrieved lines into `buildGeneratePrompt`; the lines are also shown in `GenerationPanel`.
 - Gemini key from the `GEMINI_KEY` Secret Manager secret (never shipped to the client).
 - Per-client/day Gemini call budget (`DAILY_CALL_LIMIT`, Firestore transaction).
 - `/api/log` writes the HITL record (input → `iterations[]` chain → final) to the Firestore

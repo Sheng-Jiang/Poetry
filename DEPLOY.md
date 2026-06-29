@@ -68,6 +68,19 @@ rm /tmp/ci-key.json
 ```
 设置完成后，推送到 `main` 即会自动完成 Hosting + Functions + Firestore 的部署。
 
+### 7. RAG 语料嵌入（Phase B，一次性）
+RAG 接地生成依赖 Firestore `poem_lines` 集合中的向量。部署后（向量索引随
+`firestore.indexes.json` 自动创建、`/api/retrieve` 随函数上线）需运行一次离线嵌入脚本，
+将《唐诗三百首》《宋词三百首》下载、转简体、用 `gemini-embedding-001`（768 维）嵌入并写入：
+```bash
+cd functions
+npm install                                   # 安装含 tsx / opencc-js 的 devDeps
+gcloud auth application-default login          # 提供 Firestore 写入的 ADC（或用 SA Key）
+GEMINI_KEY="<你的 Gemini Key>" npm run embed
+```
+脚本幂等（doc id 为内容哈希），重跑会原地覆盖。约 4000 条诗句，花费很小。
+扩充语料只需在 `functions/scripts/embedCorpus.ts` 的 `SOURCES` 中增配后重跑。
+
 ---
 
 ## 选项一：Google Firebase Hosting (推荐)

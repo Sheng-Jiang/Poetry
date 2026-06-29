@@ -1292,6 +1292,38 @@ footer a:hover {
   flex-wrap: wrap;
 }
 
+.rag-references {
+  margin-top: 0.5rem;
+  padding: 0.6rem 0.85rem;
+  background: rgba(120, 90, 40, 0.06);
+  border: 1px solid rgba(120, 90, 40, 0.15);
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+
+.rag-references summary {
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.rag-references ul {
+  margin: 0.6rem 0 0;
+  padding-left: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.rag-references li {
+  line-height: 1.5;
+}
+
+.rag-ref-meta {
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+}
+
 @media (max-width: 640px) {
   .generator-area {
     flex-direction: column;

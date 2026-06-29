@@ -16,6 +16,16 @@ export const FORM_LABELS: Record<PoemForm, string> = {
   '7-lushi': '七言律诗 (共8句，每句7字，第3-4句、第5-6句对仗)'
 };
 
+// A classical line retrieved from the vector store for RAG grounding / 知音.
+export interface PoemReference {
+  text: string;
+  title: string;
+  author: string;
+  dynasty: string;
+  source: string;
+  distance?: number;
+}
+
 // Agentic loop types
 export interface AgenticIteration {
   round: number;
@@ -30,12 +40,13 @@ export interface AgenticLoopResult {
   iterations: AgenticIteration[];
   totalRounds: number;
   isFullyValid: boolean;
+  references: PoemReference[];
 }
 
 export interface AgenticLoopProgress {
   currentRound: number;
   maxRounds: number;
-  status: 'generating' | 'verifying' | 'fixing' | 'done' | 'failed';
+  status: 'retrieving' | 'generating' | 'verifying' | 'fixing' | 'done' | 'failed';
   message: string;
   iterations: AgenticIteration[];
   streamedMarkdown: string;

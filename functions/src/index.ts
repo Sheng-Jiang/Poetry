@@ -4,7 +4,7 @@ import { defineSecret } from 'firebase-functions/params';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import type { Response } from 'express';
-import { complete, stream } from './gemini.js';
+import { complete, stream, embed } from './gemini.js';
 
 const GEMINI_KEY = defineSecret('GEMINI_KEY');
 
@@ -106,6 +106,49 @@ async function handleComplete(req: Request, res: Response): Promise<void> {
   }
 }
 
+/** RAG retrieval: POST /api/retrieve { text, topK? } → nearest classical lines. */
+async function handleRetrieve(req: Request, res: Response): Promise<void> {
+  const text = (req.body as { text?: unknown })?.text;
+  if (typeof text !== 'string' || !text.trim()) {
+    res.status(400).json({ error: '缺少 text' });
+    return;
+  }
+  const topKRaw = Number((req.body as { topK?: unknown })?.topK);
+  const topK = Number.isFinite(topKRaw) ? Math.min(Math.max(1, topKRaw), 10) : 5;
+
+  if (!(await allowCall(clientIdOf(req)))) {
+    res.status(429).json({ error: '今日次数已达上限，请明日再来。' });
+    return;
+  }
+
+  try {
+    const vector = await embed(text.slice(0, 2000));
+    const snap = await db
+      .collection('poem_lines')
+      .findNearest({
+        vectorField: 'embedding',
+        queryVector: vector,
+        limit: topK,
+        distanceMeasure: 'COSINE',
+        distanceResultField: 'vector_distance',
+      })
+      .get();
+
+    const results = snap.docs.map((d) => ({
+      text: d.get('text'),
+      title: d.get('title'),
+      author: d.get('author'),
+      dynasty: d.get('dynasty'),
+      source: d.get('source'),
+      distance: d.get('vector_distance'),
+    }));
+    res.json({ results });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : '检索失败';
+    res.status(502).json({ error: message });
+  }
+}
+
 /** HITL log endpoint: POST /api/log { ...generation record }. Best-effort. */
 async function handleLog(req: Request, res: Response): Promise<void> {
   const b = (req.body ?? {}) as Record<string, unknown>;
@@ -151,6 +194,9 @@ export const api = onRequest({ secrets: [GEMINI_KEY] }, async (req, res) => {
     case 'complete':
     case 'mood':
       await handleComplete(req, res);
+      return;
+    case 'retrieve':
+      await handleRetrieve(req, res);
       return;
     case 'log':
       await handleLog(req, res);
