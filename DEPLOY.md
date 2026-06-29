@@ -69,17 +69,34 @@ rm /tmp/ci-key.json
 设置完成后，推送到 `main` 即会自动完成 Hosting + Functions + Firestore 的部署。
 
 ### 7. RAG 语料嵌入（Phase B，一次性）
-RAG 接地生成依赖 Firestore `poem_lines` 集合中的向量。部署后（向量索引随
-`firestore.indexes.json` 自动创建、`/api/retrieve` 随函数上线）需运行一次离线嵌入脚本，
-将《唐诗三百首》《宋词三百首》下载、转简体、用 `gemini-embedding-001`（768 维）嵌入并写入：
+RAG 接地生成依赖 Firestore `poem_lines` 集合中的向量：把《唐诗三百首》《宋词三百首》下载、
+转简体、用 `gemini-embedding-001`（768 维）嵌入后写入。**推荐用服务端 ingest 接口**完成
+（在云端运行，不依赖本机能否直连 Gemini）。任务幂等且可续跑：doc id 为内容哈希，已嵌入的
+诗句会被跳过，超时后重跑可继续。
+
+**方式 A（推荐）：服务端 ingest 接口**
+1. 先设置管理令牌密钥（务必在部署前，否则函数因缺少 secret 部署失败）：
+   ```bash
+   firebase functions:secrets:set INGEST_TOKEN   # 粘贴一个随机长字符串
+   ```
+2. 合并到 `main` 触发部署（或手动 `firebase deploy --only functions`）。
+3. 取函数的**直连 Cloud Run 地址**（Hosting 域名经过重写有 60s 超时，嵌入任务更久，必须直连）：
+   ```bash
+   RUN_URL=$(gcloud functions describe api --region=asia-east1 --gen2 \
+     --format='value(serviceConfig.uri)')
+   curl -X POST -H "X-Ingest-Token: <你设置的令牌>" --max-time 600 "$RUN_URL/ingest"
+   ```
+   返回形如 `{"ok":true,"total":...,"written":...,"skipped":...}` 即完成。
+
+**方式 B（备用）：本地脚本**（仅当本机能直连 Gemini 时可用）：
 ```bash
-cd functions
-npm install                                   # 安装含 tsx / opencc-js 的 devDeps
+cd functions && npm install
 gcloud auth application-default login          # 提供 Firestore 写入的 ADC（或用 SA Key）
 GEMINI_KEY="<你的 Gemini Key>" npm run embed
 ```
-脚本幂等（doc id 为内容哈希），重跑会原地覆盖。约 4000 条诗句，花费很小。
-扩充语料只需在 `functions/scripts/embedCorpus.ts` 的 `SOURCES` 中增配后重跑。
+> 若本地报 `UND_ERR_CONNECT_TIMEOUT`（Node 直连 Gemini 被网络/代理拦截），请改用方式 A。
+
+约 4000 条诗句，花费很小。扩充语料只需在 `functions/src/ingest.ts` 的 `SOURCES` 中增配后重跑。
 
 > **向量索引手动部署**：CI 只部署 `firestore:rules`，不部署 indexes —— firebase-tools
 > 无法对已存在的*向量*索引做差异比较，会重复创建并返回 409 导致整个部署失败。

@@ -103,9 +103,12 @@ rewrite (`/api/**` → `api`) so the SPA calls it **same-origin** (no CORS).
 - **RAG (Phase B):** `/api/retrieve` embeds the query with `gemini-embedding-001` (768-dim,
   to stay under Firestore's 2048 vector-index cap) and runs `findNearest` (COSINE) over the
   `poem_lines` collection. The vector index is declared in `firestore.indexes.json`. The
-  collection is populated **once, offline** by `functions/scripts/embedCorpus.ts`
-  (`npm run embed` — 唐诗三百首 + 宋词三百首, traditional→simplified via opencc-js); that
-  script lives outside `src/` so it's not in the deployed function build. `agenticLoop` calls
+  collection is populated **once** by the embedding job (唐诗三百首 + 宋词三百首,
+  traditional→simplified via opencc-js): the logic lives in `functions/src/ingest.ts` and runs
+  server-side via the token-protected `POST /api/ingest` (preferred — Gemini is reachable from
+  the function; call the **direct Cloud Run URL**, not the Hosting domain, which caps at 60s).
+  A local fallback runner `functions/scripts/embedCorpus.ts` (`npm run embed`) exists for when
+  the operator's machine can reach Gemini directly. `agenticLoop` calls
   `retrieveSimilar()` (best-effort, falls back to ungrounded on failure) and injects the
   retrieved lines into `buildGeneratePrompt`; the lines are also shown in `GenerationPanel`.
 - Gemini key from the `GEMINI_KEY` Secret Manager secret (never shipped to the client).

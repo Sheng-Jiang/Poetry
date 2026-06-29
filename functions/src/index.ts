@@ -7,6 +7,7 @@ import type { Response } from 'express';
 import { complete, stream, embed } from './gemini.js';
 
 const GEMINI_KEY = defineSecret('GEMINI_KEY');
+const INGEST_TOKEN = defineSecret('INGEST_TOKEN');
 
 // Each generation issues up to ~4 Gemini calls (1 generate + up to 2 corrections
 // + 1 mood). 150 calls/day ≈ ~30 generations per client — tune as traffic grows.
@@ -149,6 +150,29 @@ async function handleRetrieve(req: Request, res: Response): Promise<void> {
   }
 }
 
+/**
+ * Admin corpus ingestion: POST /api/ingest with header X-Ingest-Token.
+ * Runs the embedding job server-side (Gemini is reachable here). Long-running —
+ * call the function's DIRECT Cloud Run URL, not the Hosting domain (which caps
+ * proxied requests at 60s). See DEPLOY.md §7.
+ */
+async function handleIngest(req: Request, res: Response): Promise<void> {
+  const expected = process.env.INGEST_TOKEN;
+  if (!expected || req.get('x-ingest-token') !== expected) {
+    res.status(403).json({ error: 'forbidden' });
+    return;
+  }
+  try {
+    const { ingestCorpus } = await import('./ingest.js');
+    const summary = await ingestCorpus(db, (m) => console.log(m));
+    res.json({ ok: true, ...summary });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'ingest failed';
+    console.error('ingest failed:', err);
+    res.status(500).json({ error: message });
+  }
+}
+
 /** HITL log endpoint: POST /api/log { ...generation record }. Best-effort. */
 async function handleLog(req: Request, res: Response): Promise<void> {
   const b = (req.body ?? {}) as Record<string, unknown>;
@@ -176,7 +200,9 @@ async function handleLog(req: Request, res: Response): Promise<void> {
  * Single 2nd-gen function, fronted by a Firebase Hosting rewrite (/api/** → api),
  * so the SPA calls it same-origin (no CORS). Routes on the last path segment.
  */
-export const api = onRequest({ secrets: [GEMINI_KEY] }, async (req, res) => {
+export const api = onRequest(
+  { secrets: [GEMINI_KEY, INGEST_TOKEN], timeoutSeconds: 540, memory: '512MiB' },
+  async (req, res) => {
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Method Not Allowed' });
     return;
@@ -197,6 +223,9 @@ export const api = onRequest({ secrets: [GEMINI_KEY] }, async (req, res) => {
       return;
     case 'retrieve':
       await handleRetrieve(req, res);
+      return;
+    case 'ingest':
+      await handleIngest(req, res);
       return;
     case 'log':
       await handleLog(req, res);
