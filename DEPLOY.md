@@ -47,6 +47,27 @@ firebase deploy --only hosting,functions,firestore --project poetry-500709
 公共额度默认 **每客户端每日 150 次模型调用（≈30 次生成）**，定义在
 `functions/src/index.ts` 的 `DAILY_CALL_LIMIT`。超额时前端会提示用户改用自带 Key。
 
+### 6. CI 部署凭据（`FIREBASE_SERVICE_ACCOUNT` 仓库密钥）
+GitHub Actions 的 `deploy` 任务通过 `google-github-actions/auth` 使用一个服务账号
+进行部署，需把该账号的 JSON 密钥存入仓库密钥 `FIREBASE_SERVICE_ACCOUNT`（仅需配置一次）：
+```bash
+gcloud config set project poetry-500709
+gcloud iam service-accounts create github-ci --display-name="GitHub Actions CI"
+SA="github-ci@poetry-500709.iam.gserviceaccount.com"
+for ROLE in \
+  roles/firebasehosting.admin roles/cloudfunctions.admin roles/run.admin \
+  roles/artifactregistry.admin roles/cloudbuild.builds.editor \
+  roles/secretmanager.admin roles/datastore.owner \
+  roles/iam.serviceAccountUser roles/serviceusage.serviceUsageConsumer ; do
+  gcloud projects add-iam-policy-binding poetry-500709 \
+    --member="serviceAccount:$SA" --role="$ROLE" --condition=None >/dev/null
+done
+gcloud iam service-accounts keys create /tmp/ci-key.json --iam-account="$SA"
+gh secret set FIREBASE_SERVICE_ACCOUNT --repo Sheng-Jiang/Poetry < /tmp/ci-key.json
+rm /tmp/ci-key.json
+```
+设置完成后，推送到 `main` 即会自动完成 Hosting + Functions + Firestore 的部署。
+
 ---
 
 ## 选项一：Google Firebase Hosting (推荐)
