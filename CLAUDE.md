@@ -32,11 +32,12 @@ failure) through `tsx`. Add cases there when you touch the engine.
 - **PostToolUse hook** in `.claude/settings.json`: auto-runs `npm run test` whenever
   `rhythmEngine.ts`, `poemParser.ts`, or `pingshui.ts` is edited — engine regressions surface
   immediately during a session.
-- **CI/CD** `.github/workflows/deploy.yml`: push to `main` → `npm run check` → build
-  frontend + `functions/` → deploy Hosting + Functions + Firestore rules (`poetry-500709`).
-  Needs repo secret `FIREBASE_SERVICE_ACCOUNT`; the backend `GEMINI_KEY` is a Secret Manager
-  secret set via `firebase functions:secrets:set GEMINI_KEY` (not in CI). `DEPLOY.md` has the
-  full guide.
+- **CI/CD** `.github/workflows/deploy.yml`: two jobs. `check` (lint/typecheck/test + build
+  root & `functions/`) runs on **PRs and main**; `deploy` (Hosting + Functions + Firestore,
+  `poetry-500709`) runs only on **main**, `needs: check`. Uses `npm install` (not `npm ci`) —
+  the macOS-generated lockfiles omit Linux-only optional deps. Needs repo secret
+  `FIREBASE_SERVICE_ACCOUNT`; the backend `GEMINI_KEY` is a Secret Manager secret set via
+  `firebase functions:secrets:set GEMINI_KEY` (not in CI). `DEPLOY.md` has the full guide.
 
 ## Architecture
 
