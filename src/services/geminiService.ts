@@ -1,6 +1,10 @@
 import { GoogleGenAI } from '@google/genai';
-import type { PoemForm } from '../types';
+import type { PoemForm, AgenticIteration } from '../types';
 import { FORM_LABELS } from '../types';
+
+const MODEL = 'gemini-2.5-flash';
+// Same-origin proxy (Firebase Hosting rewrites /api/** → the `api` Cloud Function).
+const API_BASE = '/api';
 
 let aiInstance: GoogleGenAI | null = null;
 let cachedApiKey = '';
@@ -13,26 +17,42 @@ function getAI(apiKey: string): GoogleGenAI {
   return aiInstance;
 }
 
+/** Stable anonymous id so the backend can rate-limit and group HITL data. */
+function clientId(): string {
+  let id = localStorage.getItem('client_id');
+  if (!id) {
+    id = crypto.randomUUID();
+    localStorage.setItem('client_id', id);
+  }
+  return id;
+}
+
+function proxyHeaders(): HeadersInit {
+  return { 'Content-Type': 'application/json', 'X-Client-Id': clientId() };
+}
+
+async function readError(res: Response): Promise<string> {
+  try {
+    const data = await res.json();
+    if (data?.error) return data.error as string;
+  } catch {
+    /* ignore */
+  }
+  if (res.status === 429) return '今日生成次数已达上限，请明日再来，或在「高级」中填入自己的 API Key。';
+  return `服务暂时不可用（${res.status}）`;
+}
+
 /**
  * Detects the mood/sentiment from user-inputted text.
  * Returns a concise Chinese phrase (≤15 chars).
  */
-export async function detectMood(
-  apiKey: string,
-  text: string
-): Promise<string> {
-  const ai = getAI(apiKey);
-
+export async function detectMood(apiKey: string, text: string): Promise<string> {
   const prompt = `请分析以下这段话表达了什么样的意境、情感或画面。请用非常精炼的中文短句（不超过 15 个字）概括，不要有任何其他解释或前缀。例如："雨夜的思乡之愁"、"对大自然美景的赞美"、"惆怅的离别之情"。
 输入文本：
 "${text}"`;
 
-  const response = await ai.models.generateContent({
-    model: 'gemini-2.5-flash',
-    contents: prompt,
-  });
-
-  return response.text?.trim().replace(/^["'【「]|["'】」]$/g, '') ?? '';
+  const raw = await complete(apiKey, prompt, 'mood');
+  return raw.trim().replace(/^["'【「]|["'】」]$/g, '');
 }
 
 /**
@@ -104,25 +124,70 @@ ${errorList}
 }
 
 /**
- * Generates content with streaming. Returns the accumulated text.
+ * Streams a generation. Uses the user's own key (direct Gemini) when present,
+ * otherwise the same-origin proxy. Returns the accumulated text.
  */
 export async function generateStream(
   apiKey: string,
   prompt: string,
   onChunk: (accumulated: string) => void
 ): Promise<string> {
-  const ai = getAI(apiKey);
+  // Power-user / local-dev path: call Gemini directly with a personal key.
+  if (apiKey.trim()) {
+    const ai = getAI(apiKey);
+    const responseStream = await ai.models.generateContentStream({
+      model: MODEL,
+      contents: prompt,
+    });
+    let accumulated = '';
+    for await (const chunk of responseStream) {
+      if (chunk.text) {
+        accumulated += chunk.text;
+        onChunk(accumulated);
+      }
+    }
+    return accumulated;
+  }
 
-  const responseStream = await ai.models.generateContentStream({
-    model: 'gemini-2.5-flash',
-    contents: prompt,
+  // Default path: stream Server-Sent Events from the proxy.
+  const res = await fetch(`${API_BASE}/generate`, {
+    method: 'POST',
+    headers: proxyHeaders(),
+    body: JSON.stringify({ prompt }),
   });
+  if (!res.ok || !res.body) {
+    throw new Error(await readError(res));
+  }
 
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
   let accumulated = '';
-  for await (const chunk of responseStream) {
-    if (chunk.text) {
-      accumulated += chunk.text;
-      onChunk(accumulated);
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    const events = buffer.split('\n\n');
+    buffer = events.pop() ?? '';
+    for (const event of events) {
+      const dataLine = event.split('\n').find((l) => l.startsWith('data:'));
+      if (!dataLine) continue;
+      const payload = dataLine.slice(5).trim();
+      if (payload === '[DONE]' || !payload) continue;
+      try {
+        const parsed = JSON.parse(payload) as { text?: string; error?: string };
+        if (parsed.error) throw new Error(parsed.error);
+        if (parsed.text) {
+          accumulated += parsed.text;
+          onChunk(accumulated);
+        }
+      } catch (err) {
+        if (err instanceof Error && err.message && !err.message.includes('JSON')) {
+          throw err;
+        }
+      }
     }
   }
 
@@ -130,18 +195,58 @@ export async function generateStream(
 }
 
 /**
- * Generates content without streaming (for correction rounds).
+ * Single-shot completion (correction rounds + mood). Same dual path as above.
  */
-export async function generateContent(
+export async function generateContent(apiKey: string, prompt: string): Promise<string> {
+  return complete(apiKey, prompt, 'complete');
+}
+
+async function complete(
   apiKey: string,
-  prompt: string
+  prompt: string,
+  route: 'complete' | 'mood'
 ): Promise<string> {
-  const ai = getAI(apiKey);
+  if (apiKey.trim()) {
+    const ai = getAI(apiKey);
+    const response = await ai.models.generateContent({
+      model: MODEL,
+      contents: prompt,
+    });
+    return response.text ?? '';
+  }
 
-  const response = await ai.models.generateContent({
-    model: 'gemini-2.5-flash',
-    contents: prompt,
+  const res = await fetch(`${API_BASE}/${route}`, {
+    method: 'POST',
+    headers: proxyHeaders(),
+    body: JSON.stringify({ prompt }),
   });
+  if (!res.ok) {
+    throw new Error(await readError(res));
+  }
+  const data = (await res.json()) as { text?: string };
+  return data.text ?? '';
+}
 
-  return response.text ?? '';
+/**
+ * Best-effort HITL logging of a finished generation to the backend (Firestore).
+ * Never throws — failures (e.g. offline dev without the proxy) are swallowed.
+ */
+export async function logGeneration(payload: {
+  inputText: string;
+  form: PoemForm;
+  finalPoem: string;
+  fullMarkdown: string;
+  iterations: AgenticIteration[];
+  totalRounds: number;
+  isFullyValid: boolean;
+}): Promise<void> {
+  try {
+    await fetch(`${API_BASE}/log`, {
+      method: 'POST',
+      headers: proxyHeaders(),
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    /* logging is non-essential — ignore network/proxy errors */
+  }
 }

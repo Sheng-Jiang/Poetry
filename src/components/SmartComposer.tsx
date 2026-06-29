@@ -42,6 +42,7 @@ const SmartComposer: React.FC<SmartComposerProps> = ({
 }) => {
   const [showGenerator, setShowGenerator] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
+  const [showKey, setShowKey] = useState(false);
 
   const generatorVisible =
     intent.kind === 'prose' || (intent.kind === 'poem' && showGenerator);
@@ -93,17 +94,43 @@ const SmartComposer: React.FC<SmartComposerProps> = ({
         </button>
       )}
 
-      {/* Generator: form chooser (+ API key prompt when missing) */}
+      {/* Generator: form chooser (AI 赋诗 works out of the box; key is optional) */}
       {generatorVisible && (
         <div className="generator-area">
-          {!apiKey.trim() ? (
+          <span className="generator-label">
+            {intent.kind === 'poem' ? '重写为：' : '选择诗体：'}
+          </span>
+          <div className="form-button-row">
+            {FORM_BUTTONS.map((b) => (
+              <button
+                key={b.form}
+                className={`form-button ${
+                  b.form === suggestedForm ? 'form-button-suggested' : ''
+                }`}
+                title={b.full}
+                onClick={() => onGenerate(b.form)}
+              >
+                {b.short}
+              </button>
+            ))}
+          </div>
+
+          {/* Optional: let power users supply their own key (bypasses the shared quota) */}
+          <button className="link-button" onClick={() => setShowKey((v) => !v)}>
+            {apiKey.trim()
+              ? '✓ 正在使用自定义 API Key（点此修改）'
+              : '高级：使用自己的 Gemini API Key（可选）'}
+          </button>
+          {showKey && (
             <div className="apikey-row">
-              <p className="apikey-hint">启用 AI 赋诗需要 Gemini API Key（仅保存在本地浏览器）：</p>
+              <p className="apikey-hint">
+                填入后将直接调用你自己的 Gemini 额度（仅保存在本地浏览器），不占用公共次数限制：
+              </p>
               <div className="apikey-input-row">
                 <input
                   type="password"
                   className="ai-input"
-                  placeholder="输入 Gemini API Key"
+                  placeholder="输入 Gemini API Key（留空则使用公共服务）"
                   value={apiKey}
                   onChange={(e) => onApiKeyChange(e.target.value)}
                 />
@@ -116,26 +143,6 @@ const SmartComposer: React.FC<SmartComposerProps> = ({
                 </a>
               </div>
             </div>
-          ) : (
-            <>
-              <span className="generator-label">
-                {intent.kind === 'poem' ? '重写为：' : '选择诗体：'}
-              </span>
-              <div className="form-button-row">
-                {FORM_BUTTONS.map((b) => (
-                  <button
-                    key={b.form}
-                    className={`form-button ${
-                      b.form === suggestedForm ? 'form-button-suggested' : ''
-                    }`}
-                    title={b.full}
-                    onClick={() => onGenerate(b.form)}
-                  >
-                    {b.short}
-                  </button>
-                ))}
-              </div>
-            </>
           )}
         </div>
       )}
