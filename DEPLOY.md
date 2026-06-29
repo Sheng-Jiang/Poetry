@@ -81,6 +81,11 @@ GEMINI_KEY="<你的 Gemini Key>" npm run embed
 脚本幂等（doc id 为内容哈希），重跑会原地覆盖。约 4000 条诗句，花费很小。
 扩充语料只需在 `functions/scripts/embedCorpus.ts` 的 `SOURCES` 中增配后重跑。
 
+> **向量索引手动部署**：CI 只部署 `firestore:rules`，不部署 indexes —— firebase-tools
+> 无法对已存在的*向量*索引做差异比较，会重复创建并返回 409 导致整个部署失败。
+> `poem_lines` 的向量索引（定义在 `firestore.indexes.json`）属于一次性创建；如需更新索引，
+> 手动执行 `firebase deploy --only firestore:indexes --project poetry-500709`。
+
 ---
 
 ## 选项一：Google Firebase Hosting (推荐)
