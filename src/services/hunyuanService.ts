@@ -75,12 +75,19 @@ export async function detectMood(apiKey: string, text: string): Promise<string> 
   return parseMoodReply(await generateContent(apiKey, buildMoodPrompt(text)));
 }
 
-/** CloudBase 侧暂无向量检索（RAG 延后），返回空数组让生成走无参照路径。 */
-export async function retrieveSimilar(
-  _text: string,
-  _topK?: number
-): Promise<PoemReference[]> {
-  return [];
+/** RAG：经 rag-retrieve 云函数检索知识库（详见 DEPLOY-CLOUDBASE.md）。尽力而为，失败回退无参照生成。 */
+export async function retrieveSimilar(text: string, topK = 5): Promise<PoemReference[]> {
+  try {
+    const app = await getApp();
+    const res = await app.callFunction({
+      name: 'rag-retrieve',
+      data: { text: text.slice(0, 2000), topK },
+    });
+    const results = (res.result as { results?: PoemReference[] } | undefined)?.results;
+    return Array.isArray(results) ? results : [];
+  } catch {
+    return [];
+  }
 }
 
 /** HITL 日志：经 hitl-log 云函数写入云数据库 poems 集合。尽力而为，绝不抛错。 */
