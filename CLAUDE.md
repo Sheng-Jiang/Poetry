@@ -20,6 +20,9 @@ npm run typecheck  # tsc -b
 npm run test       # rhythm-engine test harness (packages/core/src/testEngine.ts via tsx)
 npm run check      # lint + typecheck + test — run this before declaring done
 npm run preview    # serve the production build locally
+
+npm run dev:cloudbase    # dev server for the CloudBase/混元 flavor (loads .env.cloudbase)
+npm run build:cloudbase  # build the CloudBase/混元 flavor (VITE_AI_PROVIDER=hunyuan)
 ```
 
 `npm run test` runs `packages/core/src/testEngine.ts` (plain console asserts that `throw` on
@@ -119,6 +122,28 @@ rewrite (`/api/**` → `api`) so the SPA calls it **same-origin** (no CORS).
   personal key (`localStorage('gemini_api_key')` / `VITE_GEMINI_API_KEY`) it calls Gemini
   directly. `npm run dev` has no proxy, so local AI testing needs either a personal key or the
   Firebase emulators.
+
+### 5. The CloudBase flavor (混元, experiment)
+
+A second build flavor of the same SPA, deployed to Tencent CloudBase to compare 混元 against
+Gemini (the engine's error counts are the objective metric — see `DEPLOY-CLOUDBASE.md`).
+- **Build-time switch:** `vite --mode cloudbase` loads `.env.cloudbase`
+  (`VITE_AI_PROVIDER=hunyuan` + env ID + publishable key — public-by-design, committed).
+  `src/services/aiProvider.ts` is the dispatcher: it dynamically imports `hunyuanService.ts`
+  or `geminiService.ts`; its `AiProvider` interface makes signature drift a compile error.
+  Model-agnostic prompts live in `src/services/prompts.ts` (the `### 格律诗作` heading is the
+  contract with `extractPoem()` — shared by both providers).
+- **混元 is called browser-side** via `@cloudbase/js-sdk` (`hunyuan-exp` /
+  `hunyuan-turbos-latest`, anonymous auth + publishable key): no proxy, no secret, no rate
+  limiter (the prepaid token package caps spend). RAG intentionally returns `[]` on this
+  flavor. `@cloudbase/js-sdk` and `@cloudbase/ai` are pinned in lockstep (the latter exists
+  only so the AI surface type-checks; upgrading one without the other silently degrades
+  those types to `any` under `skipLibCheck`).
+- **HITL:** `cloudbase/functions/hitl-log/` (plain CJS, declared in `cloudbaserc.json`)
+  writes to the CloudBase `poems` collection (client rules deny all). Both flavors stamp
+  `provider`/`model` on log records so the comparison can read either store.
+- Deploy guide, console setup, troubleshooting, and the 8-input comparison protocol:
+  `DEPLOY-CLOUDBASE.md`. Deploys are manual (`tcb` CLI) — CI only covers the Firebase flavor.
 
 ## Conventions & gotchas
 

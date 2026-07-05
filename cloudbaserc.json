@@ -1,6 +1,6 @@
 {
   "version": "2.0",
-  "envId": "REPLACE_WITH_ENV_ID",
+  "envId": "stock-d7gjiqgmqf3d3abde",
   "functionRoot": "cloudbase/functions",
   "functions": [
     {
