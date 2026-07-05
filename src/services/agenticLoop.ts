@@ -1,11 +1,6 @@
 import { checkPoem, extractPoem } from '@poetry/core';
-import {
-  buildGeneratePrompt,
-  buildCorrectionPrompt,
-  generateStream,
-  generateContent,
-  retrieveSimilar,
-} from './geminiService';
+import { buildGeneratePrompt, buildCorrectionPrompt } from './prompts';
+import { generateStream, generateContent, retrieveSimilar } from './geminiService';
 import type { PoemForm, AgenticLoopProgress, AgenticLoopResult, AgenticIteration } from '@poetry/core';
 
 const MAX_RETRIES = 2;
