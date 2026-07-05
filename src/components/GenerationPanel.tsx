@@ -62,7 +62,7 @@ const GenerationPanel: React.FC<GenerationPanelProps> = ({
         iterations: result.iterations,
         totalRounds: result.totalRounds,
         isFullyValid: result.isFullyValid,
-      });
+      }).catch(() => {});
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : '生成失败，请稍后重试或检查网络连接。');
     } finally {

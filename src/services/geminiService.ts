@@ -1,6 +1,7 @@
 import { GoogleGenAI } from '@google/genai';
-import type { PoemForm, AgenticIteration, PoemReference } from '@poetry/core';
+import type { PoemReference } from '@poetry/core';
 import { buildMoodPrompt, parseMoodReply } from './prompts';
+import type { GenerationLogPayload } from './aiProvider';
 
 const MODEL = 'gemini-2.5-flash';
 // Disable gemini-2.5-flash's default thinking: it adds ~10–30s/call and delays
@@ -76,7 +77,6 @@ export async function retrieveSimilar(
     return [];
   }
 }
-
 
 /**
  * Streams a generation. Uses the user's own key (direct Gemini) when present,
@@ -188,15 +188,7 @@ async function complete(
  * Best-effort HITL logging of a finished generation to the backend (Firestore).
  * Never throws — failures (e.g. offline dev without the proxy) are swallowed.
  */
-export async function logGeneration(payload: {
-  inputText: string;
-  form: PoemForm;
-  finalPoem: string;
-  fullMarkdown: string;
-  iterations: AgenticIteration[];
-  totalRounds: number;
-  isFullyValid: boolean;
-}): Promise<void> {
+export async function logGeneration(payload: GenerationLogPayload): Promise<void> {
   try {
     await fetch(`${API_BASE}/log`, {
       method: 'POST',

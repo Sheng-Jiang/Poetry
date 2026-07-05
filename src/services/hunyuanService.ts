@@ -20,7 +20,8 @@ function getApp(): Promise<App> {
         env: import.meta.env.VITE_TCB_ENV_ID,
         accessKey: import.meta.env.VITE_TCB_ACCESS_KEY,
       });
-      await app.auth().signInAnonymously();
+      const { error } = await app.auth().signInAnonymously();
+      if (error) throw new Error(error.message ?? String(error));
       return app;
     })().catch((err: unknown) => {
       appPromise = null;

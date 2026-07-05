@@ -179,8 +179,8 @@ async function handleLog(req: Request, res: Response): Promise<void> {
   try {
     await db.collection('poems').add({
       clientId: clientIdOf(req),
-      provider: typeof b.provider === 'string' ? b.provider : 'gemini',
-      model: typeof b.model === 'string' ? b.model : '',
+      provider: typeof b.provider === 'string' ? b.provider.slice(0, 64) : 'gemini',
+      model: typeof b.model === 'string' ? b.model.slice(0, 64) : '',
       inputText: typeof b.inputText === 'string' ? b.inputText.slice(0, 4000) : '',
       form: typeof b.form === 'string' ? b.form : '',
       finalPoem: typeof b.finalPoem === 'string' ? b.finalPoem.slice(0, 2000) : '',
