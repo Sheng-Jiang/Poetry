@@ -1,0 +1,26 @@
+const tcb = require('@cloudbase/node-sdk');
+
+const app = tcb.init({ env: tcb.SYMBOL_CURRENT_ENV });
+const db = app.database();
+
+// HITL 日志：客户端经 callFunction 上报，Admin SDK 绕过安全规则写入 poems 集合。
+// 字段截断与 Firebase 侧 functions/src/index.ts 的 handleLog 保持一致。
+exports.main = async (event) => {
+  const b = event || {};
+  const { uid } = app.auth().getUserInfo();
+  await db.collection('poems').add({
+    clientId: uid || '',
+    provider: typeof b.provider === 'string' ? b.provider : '',
+    model: typeof b.model === 'string' ? b.model : '',
+    inputText: typeof b.inputText === 'string' ? b.inputText.slice(0, 4000) : '',
+    form: typeof b.form === 'string' ? b.form : '',
+    finalPoem: typeof b.finalPoem === 'string' ? b.finalPoem.slice(0, 2000) : '',
+    fullMarkdown:
+      typeof b.fullMarkdown === 'string' ? b.fullMarkdown.slice(0, 16000) : '',
+    iterations: Array.isArray(b.iterations) ? b.iterations.slice(0, 10) : [],
+    totalRounds: typeof b.totalRounds === 'number' ? b.totalRounds : 0,
+    isFullyValid: b.isFullyValid === true,
+    createdAt: db.serverDate(),
+  });
+  return { ok: true };
+};

@@ -201,7 +201,7 @@ export async function logGeneration(payload: {
     await fetch(`${API_BASE}/log`, {
       method: 'POST',
       headers: proxyHeaders(),
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ ...payload, provider: 'gemini', model: MODEL }),
     });
   } catch {
     /* logging is non-essential — ignore network/proxy errors */
