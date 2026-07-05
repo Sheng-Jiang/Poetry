@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import MarkdownRenderer from './MarkdownRenderer';
 import { runAgenticLoop } from '../services/agenticLoop';
-import { detectMood, logGeneration } from '../services/geminiService';
+import { detectMood, logGeneration } from '../services/aiProvider';
 import { extractPoem, FORM_LABELS } from '@poetry/core';
 import type { PoemForm, AgenticLoopProgress, PoemReference } from '@poetry/core';
 

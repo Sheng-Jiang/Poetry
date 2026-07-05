@@ -9,6 +9,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "dev:cloudbase": "vite --mode cloudbase",
+    "build:cloudbase": "tsc -b && vite build --mode cloudbase",
     "lint": "oxlint",
     "typecheck": "tsc -b",
     "test": "tsx packages/core/src/testEngine.ts",

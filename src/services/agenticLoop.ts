@@ -1,6 +1,6 @@
 import { checkPoem, extractPoem } from '@poetry/core';
 import { buildGeneratePrompt, buildCorrectionPrompt } from './prompts';
-import { generateStream, generateContent, retrieveSimilar } from './geminiService';
+import { generateStream, generateContent, retrieveSimilar } from './aiProvider';
 import type { PoemForm, AgenticLoopProgress, AgenticLoopResult, AgenticIteration } from '@poetry/core';
 
 const MAX_RETRIES = 2;
@@ -8,9 +8,9 @@ const MAX_RETRIES = 2;
 /**
  * The Agentic Verification Loop.
  *
- * 1. Generates a poem via Gemini (with streaming for the first round)
+ * 1. Generates a poem via the configured AI provider (Gemini / 混元) (with streaming for the first round)
  * 2. Runs the local checkPoem() engine on the output
- * 3. If errors are found, sends structured corrections back to Gemini
+ * 3. If errors are found, sends structured corrections back to the AI provider
  * 4. Repeats up to MAX_RETRIES times
  * 5. Reports progress at each step via the onProgress callback
  */
