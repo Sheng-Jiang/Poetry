@@ -1,5 +1,5 @@
 // Re-export from rhythmEngine
-export type { CharDetails, LineDetails, CheckResult } from '../utils/rhythmEngine';
+export type { CharDetails, LineDetails, CheckResult } from '@poetry/core';
 
 export interface Template {
   name: string;

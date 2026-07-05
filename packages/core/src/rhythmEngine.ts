@@ -1,4 +1,4 @@
-import { PINGSHUI_DICT } from '../data/pingshui';
+import { PINGSHUI_DICT } from './pingshui';
 
 export interface CharDetails {
   char: string;

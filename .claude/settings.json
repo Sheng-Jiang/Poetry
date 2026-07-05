@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "jq -r '.tool_input.file_path // .tool_response.filePath // empty' | { read -r f; case \"$f\" in *src/utils/rhythmEngine.ts|*src/utils/poemParser.ts|*src/data/pingshui.ts) echo \"[auto-test] engine file changed: $f\"; npm run test ;; *) : ;; esac; }",
+            "command": "jq -r '.tool_input.file_path // .tool_response.filePath // empty' | { read -r f; case \"$f\" in *packages/core/src/rhythmEngine.ts|*src/utils/poemParser.ts|*packages/core/src/pingshui.ts) echo \"[auto-test] engine file changed: $f\"; npm run test ;; *) : ;; esac; }",
             "statusMessage": "Running rhythm-engine tests…"
           }
         ]

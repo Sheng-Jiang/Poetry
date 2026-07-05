@@ -1,4 +1,4 @@
-import { checkPoem } from '../utils/rhythmEngine';
+import { checkPoem } from '@poetry/core';
 import { extractPoem } from '../utils/poemParser';
 import {
   buildGeneratePrompt,

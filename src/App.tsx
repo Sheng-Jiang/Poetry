@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { checkPoem } from './utils/rhythmEngine';
+import { checkPoem } from '@poetry/core';
 import { detectIntent } from './utils/intentDetector';
 import { TEMPLATES } from './utils/poemParser';
 import Header from './components/Header';
