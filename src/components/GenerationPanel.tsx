@@ -2,9 +2,8 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import MarkdownRenderer from './MarkdownRenderer';
 import { runAgenticLoop } from '../services/agenticLoop';
 import { detectMood, logGeneration } from '../services/geminiService';
-import { extractPoem } from '../utils/poemParser';
-import { FORM_LABELS } from '../types';
-import type { PoemForm, AgenticLoopProgress, PoemReference } from '../types';
+import { extractPoem, FORM_LABELS } from '@poetry/core';
+import type { PoemForm, AgenticLoopProgress, PoemReference } from '@poetry/core';
 
 interface GenerationPanelProps {
   sourceText: string;

@@ -1,6 +1,3 @@
-// Re-export from rhythmEngine
-export type { CharDetails, LineDetails, CheckResult } from '../utils/rhythmEngine';
-
 export interface Template {
   name: string;
   desc: string;

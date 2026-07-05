@@ -1,6 +1,7 @@
 {
   "name": "poetry",
   "private": true,
+  "workspaces": ["packages/*"],
   "version": "0.0.0",
   "type": "module",
   "scripts": {
@@ -8,7 +9,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "typecheck": "tsc -b",
-    "test": "tsx src/utils/testEngine.ts",
+    "test": "tsx packages/core/src/testEngine.ts",
     "check": "npm run lint && npm run typecheck && npm run test",
     "preview": "vite preview",
     "prepare": "git config core.hooksPath .githooks || true"

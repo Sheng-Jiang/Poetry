@@ -17,12 +17,12 @@ npm run dev        # Vite dev server with HMR
 npm run build      # tsc -b (typecheck) then vite build → dist/
 npm run lint       # oxlint (config in .oxlintrc.json)
 npm run typecheck  # tsc -b
-npm run test       # rhythm-engine test harness (src/utils/testEngine.ts via tsx)
+npm run test       # rhythm-engine test harness (packages/core/src/testEngine.ts via tsx)
 npm run check      # lint + typecheck + test — run this before declaring done
 npm run preview    # serve the production build locally
 ```
 
-`npm run test` runs `src/utils/testEngine.ts` (plain console asserts that `throw` on
+`npm run test` runs `packages/core/src/testEngine.ts` (plain console asserts that `throw` on
 failure) through `tsx`. Add cases there when you touch the engine.
 
 ## Automation (keep it green)
@@ -43,7 +43,7 @@ failure) through `tsx`. Add cases there when you touch the engine.
 
 Two independent subsystems meet in `App.tsx`:
 
-### 1. The deterministic rhythm engine (`src/utils/rhythmEngine.ts`)
+### 1. The deterministic rhythm engine (`packages/core/src/rhythmEngine.ts`)
 The heart of the app. `checkPoem(text)` is a pure function returning a `CheckResult` with
 per-character analysis. Key behaviors to understand before editing:
 - Supports only 4-line (绝句) or 8-line (律诗), 5- or 7-character lines. Other shapes return
@@ -52,7 +52,7 @@ per-character analysis. Key behaviors to understand before editing:
   7-char patterns (prepend 2 opposite tones) and extends 4→8 lines for 律诗.
 - The pattern type (1–4) is **auto-detected** by scoring the first line's tones against each
   template — the poem's intended form is inferred, not user-specified.
-- Tones come from `PINGSHUI_DICT` (`src/data/pingshui.ts`, ~160k lines, generated data — do
+- Tones come from `PINGSHUI_DICT` (`packages/core/src/pingshui.ts`, ~160k lines, generated data — do
   not hand-edit). Each char maps to entries `{ t: 平/仄, o: 平/上/去/入, r: rhyme group }`.
   A char with multiple readings (多音字) is considered valid if *any* reading matches.
 - Implements the real prosody rules: 孤平, 三平尾/三仄尾, 一三五不论/二四六分明 flexibility,
@@ -126,9 +126,11 @@ rewrite (`/api/**` → `api`) so the SPA calls it **same-origin** (no CORS).
   calls the `/api/*` proxy. A user-supplied key (`localStorage('gemini_api_key')` →
   `import.meta.env.VITE_GEMINI_API_KEY`, `.env` gitignored) is an **optional** power-user
   override that switches `geminiService.ts` to call Gemini directly.
-- Types live in `src/types/index.ts`, which re-exports the engine's result types — keep the
-  engine as the source of truth for `CheckResult`/`CharDetails`/`LineDetails`.
-- `src/data/pingshui.ts` is large generated data; loading/editing it is expensive — avoid
+- Types live in `packages/core/src/types.ts` plus the engine's own exported types in
+  `packages/core/src/rhythmEngine.ts` (`CheckResult`/`CharDetails`/`LineDetails`), all
+  re-exported together via `packages/core/src/index.ts` as the `@poetry/core` package — keep the
+  engine as the source of truth for these result types.
+- `packages/core/src/pingshui.ts` is large generated data; loading/editing it is expensive — avoid
   reading it wholesale and never reformat it.
 - Strict TS bundler config (`tsconfig.app.json`): `verbatimModuleSyntax` (use
   `import type` for types), `noUnusedLocals`/`noUnusedParameters`, `erasableSyntaxOnly`.

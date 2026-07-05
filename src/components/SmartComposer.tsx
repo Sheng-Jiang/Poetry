@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
-import type { Template, PoemForm } from '../types';
-import type { Intent } from '../utils/intentDetector';
-import { PROSE_CHAR_LIMIT } from '../utils/intentDetector';
+import type { Template, PoemForm, Intent } from '@poetry/core';
+import { PROSE_CHAR_LIMIT } from '@poetry/core';
 
 interface FormButton {
   form: PoemForm;

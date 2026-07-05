@@ -1,4 +1,4 @@
-import type { Template } from '../types';
+import type { Template } from './types';
 
 /**
  * Extracts the raw poem text from a Gemini-generated markdown response.

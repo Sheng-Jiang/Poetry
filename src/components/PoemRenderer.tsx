@@ -1,5 +1,5 @@
 import React from 'react';
-import type { CheckResult } from '../types';
+import type { CheckResult } from '@poetry/core';
 
 interface PoemRendererProps {
   result: CheckResult;

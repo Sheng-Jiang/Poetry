@@ -1,5 +1,4 @@
-import { checkPoem } from '../utils/rhythmEngine';
-import { extractPoem } from '../utils/poemParser';
+import { checkPoem, extractPoem } from '@poetry/core';
 import {
   buildGeneratePrompt,
   buildCorrectionPrompt,
@@ -7,7 +6,7 @@ import {
   generateContent,
   retrieveSimilar,
 } from './geminiService';
-import type { PoemForm, AgenticLoopProgress, AgenticLoopResult, AgenticIteration } from '../types';
+import type { PoemForm, AgenticLoopProgress, AgenticLoopResult, AgenticIteration } from '@poetry/core';
 
 const MAX_RETRIES = 2;
 

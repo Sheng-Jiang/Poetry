@@ -1,4 +1,4 @@
-import type { PoemForm } from '../types';
+import type { PoemForm } from './types';
 
 /**
  * Information about a recognized 近体诗 form, keyed by its exact character count.
