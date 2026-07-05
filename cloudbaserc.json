@@ -1,0 +1,15 @@
+{
+  "version": "2.0",
+  "envId": "REPLACE_WITH_ENV_ID",
+  "functionRoot": "cloudbase/functions",
+  "functions": [
+    {
+      "name": "hitl-log",
+      "runtime": "Nodejs18.15",
+      "memorySize": 128,
+      "timeout": 10,
+      "handler": "index.main",
+      "installDependency": true
+    }
+  ]
+}

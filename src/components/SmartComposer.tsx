@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import type { Template, PoemForm, Intent } from '@poetry/core';
 import { PROSE_CHAR_LIMIT } from '@poetry/core';
+import { IS_HUNYUAN } from '../services/aiProvider';
 
 interface FormButton {
   form: PoemForm;
@@ -114,34 +115,38 @@ const SmartComposer: React.FC<SmartComposerProps> = ({
             ))}
           </div>
 
-          {/* Optional: let power users supply their own key (bypasses the shared quota) */}
-          <button className="link-button" onClick={() => setShowKey((v) => !v)}>
-            {apiKey.trim()
-              ? '✓ 正在使用自定义 API Key（点此修改）'
-              : '高级：使用自己的 Gemini API Key（可选）'}
-          </button>
-          {showKey && (
-            <div className="apikey-row">
-              <p className="apikey-hint">
-                填入后将直接调用你自己的 Gemini 额度（仅保存在本地浏览器），不占用公共次数限制：
-              </p>
-              <div className="apikey-input-row">
-                <input
-                  type="password"
-                  className="ai-input"
-                  placeholder="输入 Gemini API Key（留空则使用公共服务）"
-                  value={apiKey}
-                  onChange={(e) => onApiKeyChange(e.target.value)}
-                />
-                <a
-                  href="https://aistudio.google.com/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  获取免费 Key ➔
-                </a>
-              </div>
-            </div>
+          {!IS_HUNYUAN && (
+            <>
+              {/* Optional: let power users supply their own key (bypasses the shared quota) */}
+              <button className="link-button" onClick={() => setShowKey((v) => !v)}>
+                {apiKey.trim()
+                  ? '✓ 正在使用自定义 API Key（点此修改）'
+                  : '高级：使用自己的 Gemini API Key（可选）'}
+              </button>
+              {showKey && (
+                <div className="apikey-row">
+                  <p className="apikey-hint">
+                    填入后将直接调用你自己的 Gemini 额度（仅保存在本地浏览器），不占用公共次数限制：
+                  </p>
+                  <div className="apikey-input-row">
+                    <input
+                      type="password"
+                      className="ai-input"
+                      placeholder="输入 Gemini API Key（留空则使用公共服务）"
+                      value={apiKey}
+                      onChange={(e) => onApiKeyChange(e.target.value)}
+                    />
+                    <a
+                      href="https://aistudio.google.com/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      获取免费 Key ➔
+                    </a>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </div>
       )}
