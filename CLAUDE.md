@@ -133,12 +133,14 @@ Gemini (the engine's error counts are the objective metric — see `DEPLOY-CLOUD
   or `geminiService.ts`; its `AiProvider` interface makes signature drift a compile error.
   Model-agnostic prompts live in `src/services/prompts.ts` (the `### 格律诗作` heading is the
   contract with `extractPoem()` — shared by both providers).
-- **混元 is called browser-side** via `@cloudbase/js-sdk` (`hunyuan-exp` /
-  `hunyuan-turbos-latest`, anonymous auth + publishable key): no proxy, no secret, no rate
-  limiter (the prepaid token package caps spend). RAG intentionally returns `[]` on this
-  flavor. `@cloudbase/js-sdk` and `@cloudbase/ai` are pinned in lockstep (the latter exists
-  only so the AI surface type-checks; upgrading one without the other silently degrades
-  those types to `any` under `skipLibCheck`).
+- **混元 is called browser-side** via `@cloudbase/js-sdk` (provider `cloudbase` /
+  `hy3-preview`, publishable key + a fixed registered app user via `signInWithPassword` —
+  the gateway denies anonymous users the `ai` resource by default, and token packages are
+  billed per provider bucket; see `DEPLOY-CLOUDBASE.md` for both gotchas): no proxy, no
+  real secret, no rate limiter (the prepaid token package caps spend). RAG intentionally
+  returns `[]` on this flavor. `@cloudbase/js-sdk` and `@cloudbase/ai` are pinned in
+  lockstep (the latter exists only so the AI surface type-checks; upgrading one without
+  the other silently degrades those types to `any` under `skipLibCheck`).
 - **HITL:** `cloudbase/functions/hitl-log/` (plain CJS, declared in `cloudbaserc.json`)
   writes to the CloudBase `poems` collection (client rules deny all). Both flavors stamp
   `provider`/`model` on log records so the comparison can read either store.

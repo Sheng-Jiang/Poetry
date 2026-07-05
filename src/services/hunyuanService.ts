@@ -3,16 +3,19 @@ import type { PoemReference } from '@poetry/core';
 import { buildMoodPrompt, parseMoodReply } from './prompts';
 import type { GenerationLogPayload } from './aiProvider';
 
-// CloudBase AI 大模型直连（混元）：匿名登录 + publishable key，密钥不存在于任何地方，
-// 用量走环境的 token 资源包。文档：https://docs.cloudbase.net/ai/model/web-access
-const MODEL = 'hunyuan-turbos-latest';
-const PROVIDER = 'hunyuan-exp';
+// CloudBase AI 大模型直连（混元）。网关默认禁止匿名用户调用大模型（ACTION_FORBIDDEN），
+// 注册用户默认放行，因此用一个固定的应用账号（用户名/密码随 bundle 公开，等同配置值，
+// 花费由预付 token 资源包封顶）。文档：https://docs.cloudbase.net/ai/model/web-access
+// hy3-preview（混元 HY3）走 cloudbase provider：token 资源包按 provider/模型分桶计费，
+// hunyuan-exp 桶未充值会报 EXCEED_TOKEN_QUOTA_LIMIT。实测 hy3 默认不思考、首字 ~2s。
+const MODEL = 'hy3-preview';
+const PROVIDER = 'cloudbase';
 
 type App = ReturnType<typeof cloudbase.init>;
 
 let appPromise: Promise<App> | null = null;
 
-/** 惰性初始化 + 匿名登录，全模块共享；失败时清空以便下次调用重试。 */
+/** 惰性初始化 + 应用账号登录，全模块共享；失败时清空以便下次调用重试。 */
 function getApp(): Promise<App> {
   if (!appPromise) {
     appPromise = (async () => {
@@ -20,7 +23,10 @@ function getApp(): Promise<App> {
         env: import.meta.env.VITE_TCB_ENV_ID,
         accessKey: import.meta.env.VITE_TCB_ACCESS_KEY,
       });
-      const { error } = await app.auth().signInAnonymously();
+      const { error } = await app.auth().signInWithPassword({
+        username: import.meta.env.VITE_TCB_USER,
+        password: import.meta.env.VITE_TCB_PASSWORD,
+      });
       if (error) throw new Error(error.message ?? String(error));
       return app;
     })().catch((err: unknown) => {
