@@ -1,7 +1,9 @@
 {
   "name": "poetry",
   "private": true,
-  "workspaces": ["packages/*"],
+  "workspaces": [
+    "packages/*"
+  ],
   "version": "0.0.0",
   "type": "module",
   "scripts": {
@@ -15,6 +17,7 @@
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
+    "@cloudbase/js-sdk": "^3.6.2",
     "@google/genai": "^2.10.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
