@@ -1,12 +1,10 @@
 import { useState, useEffect } from 'react';
-import { checkPoem } from '@poetry/core';
-import { detectIntent } from './utils/intentDetector';
-import { TEMPLATES } from './utils/poemParser';
+import { checkPoem, detectIntent, TEMPLATES } from '@poetry/core';
 import Header from './components/Header';
 import SmartComposer from './components/SmartComposer';
 import ResultsPanel from './components/ResultsPanel';
 import GenerationPanel from './components/GenerationPanel';
-import type { CheckResult, PoemForm } from './types';
+import type { CheckResult, PoemForm } from '@poetry/core';
 
 export default function App() {
   const [inputText, setInputText] = useState<string>(TEMPLATES[0].content);

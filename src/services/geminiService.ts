@@ -1,6 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
-import type { PoemForm, AgenticIteration, PoemReference } from '../types';
-import { FORM_LABELS } from '../types';
+import type { PoemForm, AgenticIteration, PoemReference } from '@poetry/core';
+import { FORM_LABELS } from '@poetry/core';
 
 const MODEL = 'gemini-2.5-flash';
 // Disable gemini-2.5-flash's default thinking: it adds ~10–30s/call and delays
