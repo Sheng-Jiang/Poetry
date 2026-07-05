@@ -1,0 +1,52 @@
+.results-card {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 24px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 16px;
+}
+
+.card-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 32px;
+  font-weight: 600;
+}
+
+.badge-valid {
+  color: #4ade80;
+  font-size: 24px;
+}
+
+.badge-invalid {
+  color: #fbbf24;
+  font-size: 24px;
+}
+
+.rhyme-info-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 24px;
+  color: #a0a0b0;
+}
+
+.error-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.error-item {
+  font-size: 24px;
+  color: #fbbf24;
+}
+
+.all-clear {
+  text-align: center;
+  color: #4ade80;
+  font-size: 24px;
+  padding: 16px 0;
+}

@@ -1,0 +1,74 @@
+.poem-rendering {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.poem-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.char-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 64px;
+  height: 64px;
+  justify-content: center;
+  border-radius: 8px;
+  margin-right: 6px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.status-ok {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.status-saved {
+  background: rgba(192, 132, 252, 0.18);
+}
+
+.status-error {
+  background: rgba(248, 113, 113, 0.18);
+}
+
+.status-warning {
+  background: rgba(251, 191, 36, 0.18);
+}
+
+.char-literal {
+  font-size: 32px;
+}
+
+.char-indicator {
+  font-size: 18px;
+  color: #a0a0b0;
+}
+
+.line-punctuation {
+  font-size: 32px;
+  color: #a0a0b0;
+  margin-left: 4px;
+}
+
+.char-detail {
+  padding: 16px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.char-detail-title {
+  font-weight: 600;
+  color: #fbbf24;
+}
+
+.char-detail-message {
+  color: #ffedd5;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  padding-top: 6px;
+}
