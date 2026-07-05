@@ -7,9 +7,15 @@ const db = app.database();
 // 字段截断与 Firebase 侧 functions/src/index.ts 的 handleLog 保持一致。
 exports.main = async (event) => {
   const b = event || {};
-  const { uid } = app.auth().getUserInfo();
+  // CLI 调用（如 tcb fn invoke 冒烟测试）没有终端用户登录态，getUserInfo 可能抛错——降级为空 uid。
+  let uid = '';
+  try {
+    uid = app.auth().getUserInfo().uid || '';
+  } catch {
+    /* 无登录态时以匿名身份记录 */
+  }
   await db.collection('poems').add({
-    clientId: uid || '',
+    clientId: uid,
     provider: typeof b.provider === 'string' ? b.provider : '',
     model: typeof b.model === 'string' ? b.model : '',
     inputText: typeof b.inputText === 'string' ? b.inputText.slice(0, 4000) : '',
