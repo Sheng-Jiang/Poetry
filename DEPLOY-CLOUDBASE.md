@@ -82,10 +82,10 @@ tcb fn invoke hitl-log -e poetry-d1gtn4dqt7cf6c57b \
    知识库 search API 只认**知识库 ID**（如 `poetrycorpus_c2de`，控制台知识库详情页可查，或
    建库时 CLI/API 返回值）。报错会把请求原样回显（`CollectionView:"poetry-corpus"
    Search:{Content:... Limit:...}`），据此可确认是名称传错而非请求体结构错。
-9. 知识库 embedding/检索计费桶：AI 开发工具页只按**对话模型 provider**（如 `cloudbase`/
-   `hunyuan-exp`）分桶展示用量，未见知识库场景的独立标注，无法在控制台确认检索调用具体
-   扣哪个资源桶（探针请求本身正常返回 200，未观察到额外报错）；只能等账单/用量明细出来后
-   事后核对，此前按"未知桶，可能耗尽"对待。
+9. 知识库 embedding/检索计费桶：**已确认（2026-07-06 Sheng 账单/用量核对）走 `cloudbase`
+   provider 的 token 资源包** —— 与 hy3-preview 对话同桶扣减，无独立计费项。含义：
+   检索也消耗对话额度，资源包耗尽时对话与 RAG 一起失效（对话报
+   `EXCEED_TOKEN_QUOTA_LIMIT`，rag-retrieve 返回空 results 静默回退，见第 10 条）。
 10. **rag-retrieve 返回空 results** → `tcb fn log rag-retrieve` 看 console.error：
     `ACTION_FORBIDDEN`=API Key 失效/被删；`KnowledgeSet_not_exist`=KB_NAME 传的不是知识库
     ID（见第 8 条）；环境变量是字面量 `{{env.KB_API_KEY}}`=部署时 CLI 没读到 `.env`
@@ -176,8 +176,8 @@ ID**（本环境为 `poetrycorpus_c2de`），传显示名 `poetry-corpus` 会返
    `KB_NAME=<知识库 ID>` 写入 gitignored `.env`（供 cloudbaserc `{{env.*}}` 部署注入）。
 4. `tcb fn deploy rag-retrieve -e $E --force`，`tcb fn detail` 确认环境变量为真实值。
 
-**计费**：计费桶待确认（控制台未标注知识库 embedding 归属，见排障第 9 条；账单/用量
-明细出来后回填结论）。
+**计费**：知识库 embedding/检索走 `cloudbase` provider 的 token 资源包，与 hy3-preview
+对话同桶（2026-07-06 账单/用量核对确认，见排障第 9 条）。
 
 ## 维护注意
 
