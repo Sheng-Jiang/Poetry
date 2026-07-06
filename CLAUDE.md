@@ -23,6 +23,7 @@ npm run preview    # serve the production build locally
 
 npm run dev:cloudbase    # dev server for the CloudBase/混元 flavor (loads .env.cloudbase)
 npm run build:cloudbase  # build the CloudBase/混元 flavor (VITE_AI_PROVIDER=hunyuan)
+npm run build:kb         # regenerate CloudBase 知识库 corpus md files (gitignored output)
 ```
 
 `npm run test` runs `packages/core/src/testEngine.ts` (plain console asserts that `throw` on
@@ -81,7 +82,7 @@ chosen from `Architecture Debate.md`):
 
 ### 3. The intent-driven UI (`src/components/`)
 The app is a single vertical flow centered on one smart input box.
-- `intentDetector.ts` — `detectIntent(text)` classifies the input purely by Chinese-character
+- `intentDetector.ts` (in `packages/core`) — `detectIntent(text)` classifies the input purely by Chinese-character
   count: an exact 20/28/40/56 → a recognized poem form (`FORM_BY_COUNT`); anything else under
   `PROSE_CHAR_LIMIT` → prose to generate from; over the limit → ask to trim. This count→form
   mapping is unique, which is what makes the box's suggestions confident.
