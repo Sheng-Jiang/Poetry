@@ -9,7 +9,7 @@ Firebase/Gemini 仍是默认形态（`npm run build`），两者互不影响。
 
 - 环境：`poetry-d1gtn4dqt7cf6c57b`（个人版，地域 ap-shanghai）
 - 站点：https://poetry-d1gtn4dqt7cf6c57b-1305558252.tcloudbaseapp.com
-- 本形态 RAG 有意返回空（CloudBase 侧无向量检索），生成走无参照路径；HITL 日志经
+- RAG 经 `rag-retrieve` 云函数走知识库（见下文"知识库 RAG"节）；HITL 日志经
   `hitl-log` 云函数写入云数据库 `poems` 集合。
 
 ## 身份模型（为什么不是匿名登录）
@@ -78,6 +78,106 @@ tcb fn invoke hitl-log -e poetry-d1gtn4dqt7cf6c57b \
 6. 云函数部署报 runtime 不支持 → `cloudbaserc.json` 的 `Nodejs18.15` 降级 `Nodejs16.13`。
 7. SDK 升级注意：`@cloudbase/js-sdk` 与 `@cloudbase/ai` 已精确锁定同版本（3.6.2），
    必须一起升级（后者仅为让 AI 类型能被 tsc 解析，缺失会静默降级为 `any`）。
+8. `KnowledgeSet_not_exist` → `collectionView` 传的是控制台**显示名**（如 `poetry-corpus`），
+   知识库 search API 只认**知识库 ID**（如 `poetrycorpus_c2de`，控制台知识库详情页可查，或
+   建库时 CLI/API 返回值）。报错会把请求原样回显（`CollectionView:"poetry-corpus"
+   Search:{Content:... Limit:...}`），据此可确认是名称传错而非请求体结构错。
+9. 知识库 embedding/检索计费桶：AI 开发工具页只按**对话模型 provider**（如 `cloudbase`/
+   `hunyuan-exp`）分桶展示用量，未见知识库场景的独立标注，无法在控制台确认检索调用具体
+   扣哪个资源桶（探针请求本身正常返回 200，未观察到额外报错）；只能等账单/用量明细出来后
+   事后核对，此前按"未知桶，可能耗尽"对待。
+10. **rag-retrieve 返回空 results** → `tcb fn log rag-retrieve` 看 console.error：
+    `ACTION_FORBIDDEN`=API Key 失效/被删；`KnowledgeSet_not_exist`=KB_NAME 传的不是知识库
+    ID（见第 8 条）；环境变量是字面量 `{{env.KB_API_KEY}}`=部署时 CLI 没读到 `.env`
+    （见知识库 RAG 节）。客户端对空 results 静默回退无参照生成 —— 页面不报错，
+    只是没有"参考诗句"。
+11. **知识库检索客户端直连 403** → 属预期：`knowledge` 资源对客户端（含注册用户）
+    一律默认拒绝，必须走云函数中继。
+
+## 知识库 RAG（rag-retrieve 中继）
+
+CloudBase 侧检索走**知识库**（AI+ 平台托管 RAG，底层腾讯向量库 TCVDB）。
+知识库控制台显示名 `poetry-corpus`，语料由 `npm run build:kb` 生成（一诗一节 md，标题行
+`## 标题 · 作者（朝代）` 是 chunk 解析契约），控制台一次性上传两个 `.md` 文件
+（`唐诗三百首.md`、`宋词三百首.md`）。
+
+**名称 ≠ ID（踩坑）**：调 `/v1/knowledge/search` 时 `collectionView` 字段必须填**知识库
+ID**（本环境为 `poetrycorpus_c2de`），传显示名 `poetry-corpus` 会返回
+`KnowledgeSet_not_exist`（见排障第 8 条）。`.env` 里的 `KB_NAME` 存的就是这个 ID，命名
+沿用历史习惯但取值是 ID，Task 4 的中继函数直接透传即可，不要按名称重新解析。
+
+**为什么经云函数中继**：`knowledge` 资源对客户端（含注册用户）一律
+`ACTION_FORBIDDEN`，仅管理端 API Key 可调 —— 与 `ai` 资源（注册用户放行）不同。
+密钥经函数环境变量注入（cloudbaserc 的 `{{env.*}}` 读 gitignored `.env`），绝不入库。
+
+### 已探明的 API 结构（2026-07-06 实测，`poetrycorpus_c2de`）
+
+请求 `POST https://{env}.api.tcloudbasegateway.com/v1/knowledge/search`，
+`Authorization: Bearer {管理端 API Key}`：
+
+```json
+{"collectionView": "poetrycorpus_c2de", "search": {"content": "秋夜", "limit": 3}}
+```
+
+响应 200（`思乡`/`秋夜`/`明月` 三次探针结构一致；下方为 `秋夜` 查询，截取第一个 chunk，
+`documents` 数组本身另有 2 条同构结果省略）：
+
+```json
+{
+  "data": {
+    "documents": [
+      {
+        "score": 0.8837692,
+        "data": {
+          "text": "## 秋夜曲 · 王涯（唐）\n\n桂魄初生秋露微，轻罗已薄未更衣。\n银筝夜久殷勤弄，心怯空房不忍归。\n\n",
+          "startPos": 18205,
+          "endPos": 18256,
+          "pre": ["...（上一个 chunk 全文，同 text 结构）"],
+          "next": ["...（下一个 chunk 全文，同 text 结构）"],
+          "paragraphTitle": "秋夜曲 · 王涯（唐）",
+          "allParentParagraphTitles": ["唐诗三百首", "秋夜曲 · 王涯（唐）"]
+        },
+        "documentSet": {
+          "documentSetId": "1523467440225918976",
+          "documentSetName": "8zhdi7bfmsmm.md",
+          "fileTitle": "唐诗三百首.md",
+          "fileMetaData": "{}"
+        }
+      }
+    ]
+  },
+  "requestId": "1c0d7ee8-97b0-47a0-b73f-7d4587d0483f"
+}
+```
+
+**字段映射（Task 4 的响应解析以此为准）**：
+- chunk 数组路径：`data.documents`（数组，长度 = 请求的 `limit`，可能更少）。
+- 相似度分数：`documents[i].score`（浮点，越大越相似，未见归一化说明，观测范围
+  0.7～0.88；不要假设 0～1 之外或余弦距离语义，按"越大越相关"的相对排序使用即可）。
+- chunk 正文：`documents[i].data.text`（含 `## 标题 · 作者（朝代）` 标题行 + 正文，
+  与语料 md 的一节原文一致，可直接注入生成 prompt）。
+- 来源文件名：`documents[i].documentSet.fileTitle`（如 `唐诗三百首.md`，人类可读的原始
+  文件名）—— **不要用** `documentSet.documentSetName`，那是控制台生成的内部随机文件名
+  （如 `8zhdi7bfmsmm.md`），与上传时的文件名无关。
+- 另有 `data.pre`/`data.next`（相邻 chunk 全文数组，未用于本项目，扩展上下文可用）、
+  `data.paragraphTitle`（等于 text 首行标题，去掉 `## ` 前缀）、
+  `data.allParentParagraphTitles`（层级路径：`[集名, 标题]`）、`documentSet.documentSetId`
+  （内部 ID）、`documentSet.fileMetaData`（本次观测恒为 `"{}"`）。
+- 失败响应结构（如传错 `collectionView`）：`{"requestId": "...", "code": "FAILED_OPERATION",
+  "message": "rpc error: ... KnowledgeSet_not_exist ..."}`，HTTP 状态码仍是 200 —— 中继函数
+  判断成功/失败要看 body 里的 `code`/`data` 字段，不能只看 HTTP status。
+
+### 一次性建库步骤
+
+1. `npm run build:kb` 生成 `cloudbase/kb/*.md`（gitignored，产物可随时重生成）。
+2. AI+ 平台（tcb.cloud.tencent.com/dev）创建知识库 `poetry-corpus`，上传两个 md，等解析
+   完成，并在知识库详情页记下**知识库 ID**（本环境为 `poetrycorpus_c2de`，API 只认它）。
+3. `tcb env apikey create <名字> -e $E --json` 创建管理端 API Key，连同
+   `KB_NAME=<知识库 ID>` 写入 gitignored `.env`（供 cloudbaserc `{{env.*}}` 部署注入）。
+4. `tcb fn deploy rag-retrieve -e $E --force`，`tcb fn detail` 确认环境变量为真实值。
+
+**计费**：计费桶待确认（控制台未标注知识库 embedding 归属，见排障第 9 条；账单/用量
+明细出来后回填结论）。
 
 ## 维护注意
 
@@ -86,6 +186,9 @@ tcb fn invoke hitl-log -e poetry-d1gtn4dqt7cf6c57b \
 - 调试用的管理 API Key（控制台/CLI 创建）绝不能进入前端代码或版本库；用完可删除轮换。
 
 ## 混元 vs Gemini 对比评测协议
+
+> 注：两侧 RAG 检索源不同（Gemini=gemini-embedding-001+Firestore，混元=知识库/腾讯
+> 向量库），参照句不会相同 —— 本对比是"技术栈 vs 技术栈"，而非纯模型对比。
 
 两个部署（Firebase 站点 = Gemini `gemini-2.5-flash`；CloudBase 站点 = 混元 `hy3-preview`）
 上，用**同一组输入、同一诗体（五绝）**各生成一次。指标读页面迭代报告（或两侧 `poems`

@@ -137,8 +137,11 @@ Gemini (the engine's error counts are the objective metric — see `DEPLOY-CLOUD
   `hy3-preview`, publishable key + a fixed registered app user via `signInWithPassword` —
   the gateway denies anonymous users the `ai` resource by default, and token packages are
   billed per provider bucket; see `DEPLOY-CLOUDBASE.md` for both gotchas): no proxy, no
-  real secret, no rate limiter (the prepaid token package caps spend). RAG intentionally
-  returns `[]` on this flavor. `@cloudbase/js-sdk` and `@cloudbase/ai` are pinned in
+  real secret, no rate limiter (the prepaid token package caps spend). RAG on this flavor
+  goes through the `rag-retrieve` cloud function (CloudBase 知识库 `poetry-corpus`,
+  admin-API-key relay — the `knowledge` resource denies ALL client callers; corpus files
+  come from `npm run build:kb`, chunk-heading format is the parse contract). See
+  DEPLOY-CLOUDBASE.md 知识库 RAG. `@cloudbase/js-sdk` and `@cloudbase/ai` are pinned in
   lockstep (the latter exists only so the AI surface type-checks; upgrading one without
   the other silently degrades those types to `any` under `skipLibCheck`).
 - **HITL:** `cloudbase/functions/hitl-log/` (plain CJS, declared in `cloudbaserc.json`)

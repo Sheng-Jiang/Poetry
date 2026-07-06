@@ -10,6 +10,18 @@
       "timeout": 10,
       "handler": "index.main",
       "installDependency": true
+    },
+    {
+      "name": "rag-retrieve",
+      "runtime": "Nodejs18.15",
+      "memorySize": 128,
+      "timeout": 10,
+      "handler": "index.main",
+      "installDependency": false,
+      "envVariables": {
+        "KB_API_KEY": "{{env.KB_API_KEY}}",
+        "KB_NAME": "{{env.KB_NAME}}"
+      }
     }
   ]
 }
