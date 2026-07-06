@@ -9,7 +9,7 @@ Firebase/Gemini 仍是默认形态（`npm run build`），两者互不影响。
 
 - 环境：`poetry-d1gtn4dqt7cf6c57b`（个人版，地域 ap-shanghai）
 - 站点：https://poetry-d1gtn4dqt7cf6c57b-1305558252.tcloudbaseapp.com
-- 本形态 RAG 有意返回空（CloudBase 侧无向量检索），生成走无参照路径；HITL 日志经
+- RAG 经 `rag-retrieve` 云函数走知识库（见下文"知识库 RAG"节）；HITL 日志经
   `hitl-log` 云函数写入云数据库 `poems` 集合。
 
 ## 身份模型（为什么不是匿名登录）
@@ -86,6 +86,13 @@ tcb fn invoke hitl-log -e poetry-d1gtn4dqt7cf6c57b \
    `hunyuan-exp`）分桶展示用量，未见知识库场景的独立标注，无法在控制台确认检索调用具体
    扣哪个资源桶（探针请求本身正常返回 200，未观察到额外报错）；只能等账单/用量明细出来后
    事后核对，此前按"未知桶，可能耗尽"对待。
+10. **rag-retrieve 返回空 results** → `tcb fn log rag-retrieve` 看 console.error：
+    `ACTION_FORBIDDEN`=API Key 失效/被删；`KnowledgeSet_not_exist`=KB_NAME 传的不是知识库
+    ID（见第 8 条）；环境变量是字面量 `{{env.KB_API_KEY}}`=部署时 CLI 没读到 `.env`
+    （见知识库 RAG 节）。客户端对空 results 静默回退无参照生成 —— 页面不报错，
+    只是没有"参考诗句"。
+11. **知识库检索客户端直连 403** → 属预期：`knowledge` 资源对客户端（含注册用户）
+    一律默认拒绝，必须走云函数中继。
 
 ## 知识库 RAG（rag-retrieve 中继）
 
@@ -160,7 +167,17 @@ ID**（本环境为 `poetrycorpus_c2de`），传显示名 `poetry-corpus` 会返
   "message": "rpc error: ... KnowledgeSet_not_exist ..."}`，HTTP 状态码仍是 200 —— 中继函数
   判断成功/失败要看 body 里的 `code`/`data` 字段，不能只看 HTTP status。
 
-**计费**：计费桶待确认（控制台未标注知识库 embedding 归属；见排障）。
+### 一次性建库步骤
+
+1. `npm run build:kb` 生成 `cloudbase/kb/*.md`（gitignored，产物可随时重生成）。
+2. AI+ 平台（tcb.cloud.tencent.com/dev）创建知识库 `poetry-corpus`，上传两个 md，等解析
+   完成，并在知识库详情页记下**知识库 ID**（本环境为 `poetrycorpus_c2de`，API 只认它）。
+3. `tcb env apikey create <名字> -e $E --json` 创建管理端 API Key，连同
+   `KB_NAME=<知识库 ID>` 写入 gitignored `.env`（供 cloudbaserc `{{env.*}}` 部署注入）。
+4. `tcb fn deploy rag-retrieve -e $E --force`，`tcb fn detail` 确认环境变量为真实值。
+
+**计费**：计费桶待确认（控制台未标注知识库 embedding 归属，见排障第 9 条；账单/用量
+明细出来后回填结论）。
 
 ## 维护注意
 
@@ -169,6 +186,9 @@ ID**（本环境为 `poetrycorpus_c2de`），传显示名 `poetry-corpus` 会返
 - 调试用的管理 API Key（控制台/CLI 创建）绝不能进入前端代码或版本库；用完可删除轮换。
 
 ## 混元 vs Gemini 对比评测协议
+
+> 注：两侧 RAG 检索源不同（Gemini=gemini-embedding-001+Firestore，混元=知识库/腾讯
+> 向量库），参照句不会相同 —— 本对比是"技术栈 vs 技术栈"，而非纯模型对比。
 
 两个部署（Firebase 站点 = Gemini `gemini-2.5-flash`；CloudBase 站点 = 混元 `hy3-preview`）
 上，用**同一组输入、同一诗体（五绝）**各生成一次。指标读页面迭代报告（或两侧 `poems`
