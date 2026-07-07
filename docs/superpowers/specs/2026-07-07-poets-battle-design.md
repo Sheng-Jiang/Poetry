@@ -13,9 +13,9 @@ A failed card shows its own error state without blocking the other three. Every 
 the existing HITL pipeline, tagged with poet + provider, and each of the 4 generations counts
 as an ordinary call against the existing shared per-client daily budget.
 
-This is a v1 of the B3 "你是哪位诗人" fun-feature line already flagged in the product roadmap
-([[next-phase-plan]] memory) — it turns the existing vector-similarity RAG grounding into a
-playful, replayable experience instead of a plain reference list.
+This is a v1 of the B3 "你是哪位诗人" fun-feature line already flagged in the product
+roadmap — it turns the existing vector-similarity RAG grounding into a playful, replayable
+experience instead of a plain reference list.
 
 ## Scope for v1
 
@@ -36,14 +36,16 @@ playful, replayable experience instead of a plain reference list.
 - **Genuinely 4 distinct LLM providers.** Evaluated during brainstorming: today only Gemini
   and 混元 are integrated; reaching 4 distinct providers means onboarding 2 more from scratch,
   each roughly its own integration project (new SDK, credentials, budget guard, quirks) —
-  comparable in size to the original 混元 port ([[tencent-miniprogram-port]]). Treat as a
+  comparable in size to the original 混元 port (see
+  `docs/superpowers/specs/2026-07-05-tencent-miniprogram-port-design.md`). Treat as a
   separate future project if desired, not folded into this feature.
-- **Expanding RAG corpus depth for 白居易 (116 lines) / 李清照 (38 lines).** Confirmed
-  sufficient for v1 relative to 李白 (286) / 苏轼 (81) — see Corpus Data below. Revisit only
-  if retrieved references turn out low-quality/repetitive in practice.
+- **Expanding RAG corpus depth for 白居易 (116 lines).** Confirmed sufficient for v1 relative
+  to 李白 (286) — see Corpus Data below. Revisit only if retrieved references turn out
+  low-quality/repetitive in practice. (苏轼/李清照 depth is addressed below — no longer
+  deferred, see Corpus Expansion.)
 - **CloudBase-hosted / WeChat 小程序 version of this game.** Follows the project's established
   prototype-on-web-first-then-port pattern. Revisit once this web version is proven, per
-  [[tencent-miniprogram-port]].
+  `docs/superpowers/specs/2026-07-05-tencent-miniprogram-port-design.md`.
 - **Synchronized reveal mode**, **in-game 格律 validation badge**, **whole-play retry on
   partial failure** — all considered and explicitly rejected in favor of the staggered/
   poem-only/isolated-failure choices below.
@@ -69,6 +71,26 @@ Line-level pool sizes (the actual retrieval unit) confirmed by direct corpus fet
 
 苏轼 is stored as "苏轼" in the corpus — never "苏东坡" — so the display name must map to
 that corpus author key when filtering.
+
+## Corpus expansion for 苏轼 / 李清照
+
+The 三百首 anthologies (above) left 苏轼 and 李清照 with much thinner pools than 李白 —
+a real fairness gap, not just a v1 shortcut. `chinese-poetry/chinese-poetry` also hosts the
+full 全宋词 collection (22 shard files, `宋词/ci.song.*.json`, ~21,050 entries total), which
+has far deeper per-author pools, confirmed by direct fetch:
+
+| Poet | 三百首 subset | Full 全宋词 |
+|---|---|---|
+| 苏轼 | 10 poems / 81 lines | 362 poems / 2,583 lines |
+| 李清照 | 5 poems / 38 lines | 52 poems / 347 lines |
+
+Both end up with pools comparable to or larger than 李白's 286 lines. This is a one-time
+addition to the existing ingest sources in `functions/src/ingest.ts` and
+`functions/scripts/embedCorpus.ts`: fetch the 22 `ci.song.*.json` shards, filter entries where
+`author` is exactly `苏轼` or `李清照`, and feed them through the same t→s conversion +
+embedding pipeline already used for the two `*三百首` sources, appending to `poem_lines`. No
+new architecture — just more source data for the same pipeline. (Not extended to 白居易/李白,
+whose existing pools are already adequate — see Out of Scope.)
 
 ## Architecture
 
