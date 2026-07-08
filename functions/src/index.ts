@@ -242,15 +242,6 @@ export const api = onRequest(
     case 'ingest':
       await handleIngest(req, res);
       return;
-    case 'debug-token':
-      res.json({
-        envExists: typeof process.env.INGEST_TOKEN !== 'undefined',
-        envLength: process.env.INGEST_TOKEN?.length ?? 0,
-        headerExists: typeof req.get('x-ingest-token') !== 'undefined',
-        headerLength: req.get('x-ingest-token')?.length ?? 0,
-        match: process.env.INGEST_TOKEN === req.get('x-ingest-token')
-      });
-      return;
     case 'log':
       await handleLog(req, res);
       return;

@@ -8,7 +8,7 @@ const ENDPOINT = 'https://api.hunyuan.cloud.tencent.com/v1/chat/completions';
 const MODEL = 'hunyuan-turbo';
 
 function getApiKey(): string | null {
-  return process.env.HUNYUAN_KEY || null;
+  return process.env.HUNYUAN_KEY?.trim() || null;
 }
 
 /**
@@ -17,7 +17,7 @@ function getApiKey(): string | null {
 async function fetchWithRetry(url: string, options: RequestInit, retries = 3, delay = 1000): Promise<Response> {
   for (let i = 0; i < retries; i++) {
     try {
-      const res = await fetch(url, options);
+      const res = await fetch(url, { ...options, signal: AbortSignal.timeout(15000) });
       if (res.status === 429 || res.status >= 500) {
         console.warn(`混元 API 警告: HTTP ${res.status}，将在 ${delay}ms 后重试（第 ${i + 1} 次）...`);
         if (i < retries - 1) {
@@ -34,7 +34,7 @@ async function fetchWithRetry(url: string, options: RequestInit, retries = 3, de
       delay *= 2;
     }
   }
-  return fetch(url, options);
+  return fetch(url, { ...options, signal: AbortSignal.timeout(15000) });
 }
 
 /** Single-shot completion (used for correction rounds and mood detection). */
@@ -61,6 +61,7 @@ export async function complete(prompt: string): Promise<string> {
 
   if (!res.ok) {
     const errText = await res.text();
+    console.error(`混元 API 错误 (complete): HTTP ${res.status} - ${errText}`);
     throw new Error(`混元 API 错误 (complete): HTTP ${res.status} - ${errText}`);
   }
 
@@ -97,6 +98,7 @@ export async function* stream(prompt: string): AsyncGenerator<string> {
 
   if (!res.ok) {
     const errText = await res.text();
+    console.error(`混元 API 错误 (stream): HTTP ${res.status} - ${errText}`);
     throw new Error(`混元 API 错误 (stream): HTTP ${res.status} - ${errText}`);
   }
 
