@@ -1171,6 +1171,13 @@ footer a:hover {
   margin: 0 auto;
 }
 
+/* The 4-card battle grid needs more room per card than the single-input
+   composer flow was sized for — the 880px cap made cards narrow enough
+   that classical 7-char lines wrapped mid-line. */
+.composer-flow:has(> .battle-container) {
+  max-width: 1200px;
+}
+
 .composer-card {
   gap: 1rem;
 }
