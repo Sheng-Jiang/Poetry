@@ -22,9 +22,11 @@ ${lines}`;
 export function buildGeneratePrompt(
   text: string,
   form: PoemForm,
-  references: PoemReference[] = []
+  references: PoemReference[] = [],
+  persona?: string
 ): string {
-  return `请根据用户输入文本所表达的意境、情感、画面与心境，为其创作一首严格符合古典格律的传统近体诗。
+  const personaHeader = persona ? `【诗人角色设定】：\n你现在扮演 ${persona}。你的创作必须极其契合你的生平经历、时代背景、标志性意象与文风风格，并融入本诗中。\n\n` : '';
+  return `${personaHeader}请根据用户输入文本所表达的意境、情感、画面与心境，为其创作一首严格符合古典格律的传统近体诗。
 
 【输入文本】：
 "${text}"${buildReferenceBlock(references)}

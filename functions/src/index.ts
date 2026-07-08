@@ -4,12 +4,14 @@ import { defineSecret } from 'firebase-functions/params';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import type { Response } from 'express';
-import { complete, stream, embed } from './gemini.js';
+import { complete as geminiComplete, stream as geminiStream, embed } from './gemini.js';
+import { complete as hunyuanComplete, stream as hunyuanStream } from './hunyuan.js';
 
 const GEMINI_KEY = defineSecret('GEMINI_KEY');
+const HUNYUAN_KEY = defineSecret('HUNYUAN_KEY');
 const INGEST_TOKEN = defineSecret('INGEST_TOKEN');
 
-// Each generation issues up to ~4 Gemini calls (1 generate + up to 2 corrections
+// Each generation issues up to ~4 Gemini/Hunyuan calls (1 generate + up to 2 corrections
 // + 1 mood). 150 calls/day ≈ ~30 generations per client — tune as traffic grows.
 const DAILY_CALL_LIMIT = 150;
 
@@ -28,7 +30,7 @@ function clientIdOf(req: Request): string {
 }
 
 /**
- * Per-client, per-day Gemini call budget enforced via a Firestore transaction.
+ * Per-client, per-day Gemini/Hunyuan call budget enforced via a Firestore transaction.
  * Returns true if the call is allowed (and increments the counter).
  */
 async function allowCall(clientId: string): Promise<boolean> {
@@ -57,13 +59,14 @@ function getPrompt(req: Request): string | null {
   return typeof prompt === 'string' && prompt.trim() ? prompt : null;
 }
 
-/** SSE streaming endpoint: POST /api/generate { prompt } */
+/** SSE streaming endpoint: POST /api/generate { prompt, provider? } */
 async function handleGenerate(req: Request, res: Response): Promise<void> {
   const prompt = getPrompt(req);
   if (!prompt) {
     res.status(400).json({ error: '缺少 prompt' });
     return;
   }
+  const provider = (req.body as { provider?: unknown })?.provider;
   if (!(await allowCall(clientIdOf(req)))) {
     res.status(429).json({ error: '今日生成次数已达上限，请明日再来。' });
     return;
@@ -75,7 +78,8 @@ async function handleGenerate(req: Request, res: Response): Promise<void> {
   res.flushHeaders?.();
 
   try {
-    for await (const text of stream(prompt)) {
+    const streamGenerator = provider === 'hunyuan' ? hunyuanStream(prompt) : geminiStream(prompt);
+    for await (const text of streamGenerator) {
       res.write(`data: ${JSON.stringify({ text })}\n\n`);
     }
     res.write('data: [DONE]\n\n');
@@ -87,19 +91,20 @@ async function handleGenerate(req: Request, res: Response): Promise<void> {
   }
 }
 
-/** Non-streaming endpoint: POST /api/complete { prompt } (corrections + mood). */
+/** Non-streaming endpoint: POST /api/complete { prompt, provider? } (corrections + mood). */
 async function handleComplete(req: Request, res: Response): Promise<void> {
   const prompt = getPrompt(req);
   if (!prompt) {
     res.status(400).json({ error: '缺少 prompt' });
     return;
   }
+  const provider = (req.body as { provider?: unknown })?.provider;
   if (!(await allowCall(clientIdOf(req)))) {
     res.status(429).json({ error: '今日生成次数已达上限，请明日再来。' });
     return;
   }
   try {
-    const text = await complete(prompt);
+    const text = provider === 'hunyuan' ? await hunyuanComplete(prompt) : await geminiComplete(prompt);
     res.json({ text });
   } catch (err) {
     const message = err instanceof Error ? err.message : '生成失败';
@@ -107,13 +112,14 @@ async function handleComplete(req: Request, res: Response): Promise<void> {
   }
 }
 
-/** RAG retrieval: POST /api/retrieve { text, topK? } → nearest classical lines. */
+/** RAG retrieval: POST /api/retrieve { text, author?, topK? } → nearest classical lines. */
 async function handleRetrieve(req: Request, res: Response): Promise<void> {
   const text = (req.body as { text?: unknown })?.text;
   if (typeof text !== 'string' || !text.trim()) {
     res.status(400).json({ error: '缺少 text' });
     return;
   }
+  const author = (req.body as { author?: unknown })?.author;
   const topKRaw = Number((req.body as { topK?: unknown })?.topK);
   const topK = Number.isFinite(topKRaw) ? Math.min(Math.max(1, topKRaw), 10) : 5;
 
@@ -124,8 +130,13 @@ async function handleRetrieve(req: Request, res: Response): Promise<void> {
 
   try {
     const vector = await embed(text.slice(0, 2000));
-    const snap = await db
-      .collection('poem_lines')
+    
+    let baseQuery: any = db.collection('poem_lines');
+    if (typeof author === 'string' && author.trim()) {
+      baseQuery = baseQuery.where('author', '==', author.trim());
+    }
+
+    const snap = await baseQuery
       .findNearest({
         vectorField: 'embedding',
         queryVector: vector,
@@ -135,7 +146,7 @@ async function handleRetrieve(req: Request, res: Response): Promise<void> {
       })
       .get();
 
-    const results = snap.docs.map((d) => ({
+    const results = snap.docs.map((d: any) => ({
       text: d.get('text'),
       title: d.get('title'),
       author: d.get('author'),
@@ -157,8 +168,9 @@ async function handleRetrieve(req: Request, res: Response): Promise<void> {
  * proxied requests at 60s). See DEPLOY.md §7.
  */
 async function handleIngest(req: Request, res: Response): Promise<void> {
-  const expected = process.env.INGEST_TOKEN;
-  if (!expected || req.get('x-ingest-token') !== expected) {
+  const expected = process.env.INGEST_TOKEN?.trim();
+  const headerVal = req.get('x-ingest-token')?.trim();
+  if (!expected || headerVal !== expected) {
     res.status(403).json({ error: 'forbidden' });
     return;
   }
@@ -189,6 +201,7 @@ async function handleLog(req: Request, res: Response): Promise<void> {
       iterations: Array.isArray(b.iterations) ? b.iterations.slice(0, 10) : [],
       totalRounds: typeof b.totalRounds === 'number' ? b.totalRounds : 0,
       isFullyValid: b.isFullyValid === true,
+      poet: typeof b.poet === 'string' ? b.poet.slice(0, 64) : '',
       createdAt: FieldValue.serverTimestamp(),
     });
     res.json({ ok: true });
@@ -203,7 +216,7 @@ async function handleLog(req: Request, res: Response): Promise<void> {
  * so the SPA calls it same-origin (no CORS). Routes on the last path segment.
  */
 export const api = onRequest(
-  { secrets: [GEMINI_KEY, INGEST_TOKEN], timeoutSeconds: 540, memory: '512MiB' },
+  { secrets: [GEMINI_KEY, HUNYUAN_KEY, INGEST_TOKEN], timeoutSeconds: 540, memory: '512MiB' },
   async (req, res) => {
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Method Not Allowed' });
@@ -228,6 +241,15 @@ export const api = onRequest(
       return;
     case 'ingest':
       await handleIngest(req, res);
+      return;
+    case 'debug-token':
+      res.json({
+        envExists: typeof process.env.INGEST_TOKEN !== 'undefined',
+        envLength: process.env.INGEST_TOKEN?.length ?? 0,
+        headerExists: typeof req.get('x-ingest-token') !== 'undefined',
+        headerLength: req.get('x-ingest-token')?.length ?? 0,
+        match: process.env.INGEST_TOKEN === req.get('x-ingest-token')
+      });
       return;
     case 'log':
       await handleLog(req, res);

@@ -4,9 +4,11 @@ import Header from './components/Header';
 import SmartComposer from './components/SmartComposer';
 import ResultsPanel from './components/ResultsPanel';
 import GenerationPanel from './components/GenerationPanel';
+import PoetsBattlePage from './components/PoetsBattlePage';
 import type { CheckResult, PoemForm } from '@poetry/core';
 
 export default function App() {
+  const [view, setView] = useState<'composer' | 'battle'>('composer');
   const [inputText, setInputText] = useState<string>(TEMPLATES[0].content);
   const [checkResult, setCheckResult] = useState<CheckResult | null>(null);
   const [genRequest, setGenRequest] = useState<{ text: string; form: PoemForm } | null>(null);
@@ -51,29 +53,50 @@ export default function App() {
     <div className="app-container">
       <Header />
 
+      <div className="view-toggle-bar">
+        <button
+          className={`toggle-btn ${view === 'composer' ? 'active' : ''}`}
+          onClick={() => setView('composer')}
+        >
+          格律写诗
+        </button>
+        <button
+          className={`toggle-btn ${view === 'battle' ? 'active' : ''}`}
+          onClick={() => setView('battle')}
+        >
+          诗人大比拼
+        </button>
+      </div>
+
       <main className="composer-flow">
-        <SmartComposer
-          inputText={inputText}
-          intent={intent}
-          apiKey={apiKey}
-          templates={TEMPLATES}
-          onTextChange={handleTextChange}
-          onApiKeyChange={handleApiKeyChange}
-          onGenerate={handleGenerate}
-        />
+        {view === 'battle' ? (
+          <PoetsBattlePage />
+        ) : (
+          <>
+            <SmartComposer
+              inputText={inputText}
+              intent={intent}
+              apiKey={apiKey}
+              templates={TEMPLATES}
+              onTextChange={handleTextChange}
+              onApiKeyChange={handleApiKeyChange}
+              onGenerate={handleGenerate}
+            />
 
-        {genRequest && (
-          <GenerationPanel
-            key={`${genRequest.form}|${genRequest.text}`}
-            sourceText={genRequest.text}
-            form={genRequest.form}
-            apiKey={apiKey}
-            onApplyPoem={handleApplyPoem}
-          />
-        )}
+            {genRequest && (
+              <GenerationPanel
+                key={`${genRequest.form}|${genRequest.text}`}
+                sourceText={genRequest.text}
+                form={genRequest.form}
+                apiKey={apiKey}
+                onApplyPoem={handleApplyPoem}
+              />
+            )}
 
-        {!genRequest && intent.kind === 'poem' && checkResult && (
-          <ResultsPanel result={checkResult} />
+            {!genRequest && intent.kind === 'poem' && checkResult && (
+              <ResultsPanel result={checkResult} />
+            )}
+          </>
         )}
       </main>
 

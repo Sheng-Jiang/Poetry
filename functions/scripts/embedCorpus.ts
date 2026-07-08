@@ -87,6 +87,29 @@ async function collectUnits(): Promise<Unit[]> {
     count = [...byId.values()].filter((u) => u.source === src.name).length;
     console.log(`· ${src.name}: ${poems.length} 首 → ${count} 句`);
   }
+
+  // Load and filter 全宋词 shards for 苏轼 & 李清照
+  for (let idx = 0; idx <= 21000; idx += 1000) {
+    const url = `https://raw.githubusercontent.com/chinese-poetry/chinese-poetry/master/%E5%AE%8B%E8%AF%8D/ci.song.${idx}.json`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`下载失败 全宋词 ${idx}: HTTP ${res.status}`);
+    const poems = (await res.json()) as PoemEntry[];
+    let count = 0;
+    for (const poem of poems) {
+      const author = toSimplified(poem.author || '');
+      if (author !== '苏轼' && author !== '李清照') continue;
+      const title = toSimplified(poem.title || poem.rhythmic || '');
+      for (const para of poem.paragraphs ?? []) {
+        const text = toSimplified(para).trim();
+        if (text.length < 4) continue;
+        const id = hashId('全宋词', text);
+        byId.set(id, { id, text, title, author, dynasty: '宋', source: '全宋词' });
+        count++;
+      }
+    }
+    console.log(`· 全宋词 shard ${idx}: ${poems.length} 首 中匹配 ${count} 句`);
+  }
+
   return [...byId.values()];
 }
 

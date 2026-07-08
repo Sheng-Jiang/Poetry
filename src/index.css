@@ -1386,3 +1386,436 @@ footer a:hover {
     text-align: center;
   }
 }
+
+/* View Toggle Navigation */
+.view-toggle-bar {
+  display: flex;
+  justify-content: center;
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+  border-bottom: 1px solid rgba(214, 177, 112, 0.1);
+  padding-bottom: 1rem;
+}
+
+.toggle-btn {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--text-secondary);
+  padding: 0.6rem 1.8rem;
+  font-family: 'Noto Serif SC', serif;
+  font-size: 1.1rem;
+  font-weight: 600;
+  border-radius: 30px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.toggle-btn:hover {
+  border-color: var(--accent-gold);
+  color: var(--text-primary);
+  background: rgba(214, 177, 112, 0.05);
+}
+
+.toggle-btn.active {
+  border-color: var(--accent-gold);
+  color: #0b0d10;
+  background: var(--accent-gold);
+  box-shadow: 0 0 15px rgba(214, 177, 112, 0.3);
+}
+
+/* Battle Container & Intro */
+.battle-container {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+  animation: fadeIn 0.5s ease-in-out;
+}
+
+.battle-intro {
+  text-align: center;
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+.battle-title {
+  font-size: 2.2rem;
+  font-weight: 900;
+  margin-bottom: 0.75rem;
+  background: linear-gradient(135deg, #fff 0%, #e2d1b0 50%, #b89855 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  letter-spacing: 0.1em;
+}
+
+.battle-subtitle {
+  color: var(--text-secondary);
+  font-size: 1.05rem;
+  line-height: 1.6;
+}
+
+/* Input Panel */
+.battle-input-panel {
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 16px;
+  padding: 2rem;
+  box-shadow: var(--shadow-premium);
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  backdrop-filter: blur(10px);
+}
+
+.battle-textarea {
+  width: 100%;
+  height: 100px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(214, 177, 112, 0.2);
+  border-radius: 8px;
+  padding: 1rem;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 1.1rem;
+  resize: none;
+  transition: all 0.3s ease;
+}
+
+.battle-textarea:focus {
+  outline: none;
+  border-color: var(--accent-gold);
+  box-shadow: 0 0 10px rgba(214, 177, 112, 0.15);
+}
+
+.input-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 2rem;
+  flex-wrap: wrap;
+}
+
+.battle-select {
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(214, 177, 112, 0.2);
+  color: var(--text-primary);
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  font-size: 1rem;
+  outline: none;
+  cursor: pointer;
+  min-width: 250px;
+  transition: border-color 0.3s;
+}
+
+.battle-select:focus {
+  border-color: var(--accent-gold);
+}
+
+.battle-btn {
+  background: linear-gradient(135deg, var(--accent-gold) 0%, #b89855 100%);
+  color: #0b0d10;
+  border: none;
+  padding: 0.85rem 2.5rem;
+  font-family: 'Noto Serif SC', serif;
+  font-size: 1.2rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  border-radius: 8px;
+  cursor: pointer;
+  box-shadow: 0 4px 15px rgba(214, 177, 112, 0.2);
+  transition: all 0.3s ease;
+}
+
+.battle-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(214, 177, 112, 0.35);
+  background: linear-gradient(135deg, var(--accent-gold-hover) 0%, var(--accent-gold) 100%);
+}
+
+.battle-btn:disabled {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-muted);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* Battle Grid & Cards */
+.battle-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.5rem;
+  margin-bottom: 3rem;
+}
+
+@media (max-width: 1024px) {
+  .battle-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .battle-grid {
+    grid-template-columns: 1fr;
+  }
+  .input-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .battle-select {
+    width: 100%;
+  }
+}
+
+.battle-card {
+  perspective: 1000px;
+  height: 380px;
+  border-radius: 16px;
+}
+
+.card-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  transform-style: preserve-3d;
+}
+
+.battle-card.flipped .card-inner {
+  transform: rotateY(180deg);
+}
+
+.card-front, .card-back {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+  border-radius: 16px;
+  border: 1px solid var(--panel-border);
+  box-shadow: var(--shadow-premium);
+  display: flex;
+  flex-direction: column;
+  background: var(--panel-bg);
+  overflow: hidden;
+}
+
+.card-front {
+  padding: 1.5rem;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 1.25rem;
+}
+
+.card-back {
+  transform: rotateY(180deg);
+  padding: 1.5rem;
+  justify-content: space-between;
+  background: radial-gradient(circle at center, rgba(30, 24, 20, 0.95) 0%, rgba(15, 12, 10, 1) 100%);
+  border-color: rgba(214, 177, 112, 0.3);
+}
+
+/* Front Side Elements */
+.poet-avatar-wrapper {
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  border: 2px solid rgba(214, 177, 112, 0.3);
+  overflow: hidden;
+  position: relative;
+  background: rgba(0, 0, 0, 0.4);
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.4);
+}
+
+.poet-avatar {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.card-loader-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.4);
+  animation: pulse 1.5s infinite ease-in-out;
+}
+
+.card-info {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.5rem;
+  flex-grow: 1;
+}
+
+.poet-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  justify-content: center;
+}
+
+.poet-name {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.poet-status-msg {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  min-height: 2.4em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.progress-bar-container {
+  width: 100%;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 2px;
+  overflow: hidden;
+  margin-top: 0.5rem;
+}
+
+.progress-bar-fill {
+  height: 100%;
+  border-radius: 2px;
+  width: 0;
+  transition: width 0.3s ease;
+}
+
+.progress-retrieving {
+  width: 25%;
+  background: #60a5fa;
+}
+
+.progress-generating {
+  width: 55%;
+  background: #a78bfa;
+  animation: barProgress 2s infinite ease-in-out;
+}
+
+.progress-verifying {
+  width: 80%;
+  background: #fbbf24;
+}
+
+.progress-fixing {
+  width: 90%;
+  background: #fb923c;
+}
+
+/* Badges */
+.provider-badge {
+  font-size: 0.72rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+.provider-gemini {
+  background: rgba(59, 130, 246, 0.15);
+  border: 1px solid rgba(59, 130, 246, 0.3);
+  color: #60a5fa;
+}
+
+.provider-hunyuan {
+  background: rgba(234, 179, 8, 0.15);
+  border: 1px solid rgba(234, 179, 8, 0.3);
+  color: #fbbf24;
+}
+
+/* Back Side Elements */
+.card-back-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid rgba(214, 177, 112, 0.15);
+  padding-bottom: 0.5rem;
+  font-size: 0.95rem;
+}
+
+.poet-back-name {
+  color: var(--accent-gold);
+  font-weight: 700;
+}
+
+.card-back-body {
+  flex-grow: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem 0;
+  overflow-y: auto;
+}
+
+.revealed-poem {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.revealed-line {
+  font-size: 1.3rem;
+  line-height: 1.5;
+  color: #f5efe6;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+  letter-spacing: 0.05em;
+  text-align: center;
+}
+
+.card-back-footer {
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  padding-top: 0.5rem;
+}
+
+/* Animations */
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+  20%, 40%, 60%, 80% { transform: translateX(5px); }
+}
+
+.shake {
+  animation: shake 0.6s ease-in-out;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.2; }
+  50% { opacity: 0.6; }
+}
+
+@keyframes barProgress {
+  0% { opacity: 0.6; }
+  50% { opacity: 1; }
+  100% { opacity: 0.6; }
+}
+
+/* Failed card styling */
+.status-failed {
+  border-color: rgba(239, 68, 68, 0.3) !important;
+}
+
+.status-failed .poet-status-msg {
+  color: #ef4444;
+  font-weight: 600;
+}
+
+.status-failed .poet-avatar-wrapper {
+  border-color: rgba(239, 68, 68, 0.3);
+}
+
+.status-failed .poet-avatar {
+  filter: grayscale(100%) opacity(40%);
+}
+
