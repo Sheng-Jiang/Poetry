@@ -4,8 +4,8 @@
  * Falls back gracefully to Gemini in development if HUNYUAN_KEY is not configured.
  */
 
-const ENDPOINT = 'https://api.hunyuan.cloud.tencent.com/v1/chat/completions';
-const MODEL = 'hunyuan-turbo';
+const ENDPOINT = 'https://tokenhub-intl.tencentmaas.com/v1/chat/completions';
+const MODEL = 'hy3-preview';
 
 function getApiKey(): string | null {
   return process.env.HUNYUAN_KEY?.trim() || null;
