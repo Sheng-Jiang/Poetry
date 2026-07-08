@@ -44,73 +44,75 @@ const PoetsBattlePage: React.FC = () => {
 
     const poetsList = Object.keys(INITIAL_STATES) as Array<'libai' | 'baijuyi' | 'liqingzhao' | 'sushi'>;
 
-    // Run parallel generations
-    poetsList.map(async (poetId) => {
-      try {
-        await runPoetGeneration(
-          inputText,
-          poetId,
-          providers[poetId],
-          form,
-          (progress: PoetState) => {
+    // Run parallel generations and await their completion
+    await Promise.all(
+      poetsList.map(async (poetId) => {
+        try {
+          await runPoetGeneration(
+            inputText,
+            poetId,
+            providers[poetId],
+            form,
+            (progress: PoetState) => {
+              setCards((prev) => ({
+                ...prev,
+                [poetId]: {
+                  ...prev[poetId],
+                  status: progress.status,
+                  message: progress.message,
+                  poem: progress.poem,
+                  isFullyValid: progress.isFullyValid,
+                  errors: progress.errors,
+                  rounds: progress.rounds,
+                },
+              }));
+            }
+          );
+
+          // Success: Shake and enable flip
+          setCards((prev) => ({
+            ...prev,
+            [poetId]: {
+              ...prev[poetId],
+              status: 'done',
+              shouldShake: true,
+            },
+          }));
+
+          // Stop shaking after animation ends
+          setTimeout(() => {
             setCards((prev) => ({
               ...prev,
               [poetId]: {
                 ...prev[poetId],
-                status: progress.status,
-                message: progress.message,
-                poem: progress.poem,
-                isFullyValid: progress.isFullyValid,
-                errors: progress.errors,
-                rounds: progress.rounds,
+                shouldShake: false,
               },
             }));
-          }
-        );
-
-        // Success: Shake and enable flip
-        setCards((prev) => ({
-          ...prev,
-          [poetId]: {
-            ...prev[poetId],
-            status: 'done',
-            shouldShake: true,
-          },
-        }));
-
-        // Stop shaking after animation ends
-        setTimeout(() => {
+          }, 800);
+        } catch {
+          // Failed
           setCards((prev) => ({
             ...prev,
             [poetId]: {
               ...prev[poetId],
-              shouldShake: false,
+              status: 'failed',
+              message: '此诗人今日灵感全无',
+              shouldShake: true,
             },
           }));
-        }, 800);
-      } catch {
-        // Failed
-        setCards((prev) => ({
-          ...prev,
-          [poetId]: {
-            ...prev[poetId],
-            status: 'failed',
-            message: '此诗人今日灵感全无',
-            shouldShake: true,
-          },
-        }));
 
-        setTimeout(() => {
-          setCards((prev) => ({
-            ...prev,
-            [poetId]: {
-              ...prev[poetId],
-              shouldShake: false,
-            },
-          }));
-        }, 800);
-      }
-    });
+          setTimeout(() => {
+            setCards((prev) => ({
+              ...prev,
+              [poetId]: {
+                ...prev[poetId],
+                shouldShake: false,
+              },
+            }));
+          }, 800);
+        }
+      })
+    );
 
     setIsFighting(false);
   };

@@ -11,6 +11,32 @@ function getApiKey(): string | null {
   return process.env.HUNYUAN_KEY || null;
 }
 
+/**
+ * Robust fetch wrapper with exponential backoff retry for network errors and 429 rate limits.
+ */
+async function fetchWithRetry(url: string, options: RequestInit, retries = 3, delay = 1000): Promise<Response> {
+  for (let i = 0; i < retries; i++) {
+    try {
+      const res = await fetch(url, options);
+      if (res.status === 429 || res.status >= 500) {
+        console.warn(`混元 API 警告: HTTP ${res.status}，将在 ${delay}ms 后重试（第 ${i + 1} 次）...`);
+        if (i < retries - 1) {
+          await new Promise((resolve) => setTimeout(resolve, delay));
+          delay *= 2;
+          continue;
+        }
+      }
+      return res;
+    } catch (err) {
+      if (i === retries - 1) throw err;
+      console.warn(`混元 API 网络错误: ${err}，将在 ${delay}ms 后重试（第 ${i + 1} 次）...`);
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      delay *= 2;
+    }
+  }
+  return fetch(url, options);
+}
+
 /** Single-shot completion (used for correction rounds and mood detection). */
 export async function complete(prompt: string): Promise<string> {
   const apiKey = getApiKey();
@@ -20,7 +46,7 @@ export async function complete(prompt: string): Promise<string> {
     return geminiComplete(prompt);
   }
 
-  const res = await fetch(ENDPOINT, {
+  const res = await fetchWithRetry(ENDPOINT, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -56,7 +82,7 @@ export async function* stream(prompt: string): AsyncGenerator<string> {
     return;
   }
 
-  const res = await fetch(ENDPOINT, {
+  const res = await fetchWithRetry(ENDPOINT, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
