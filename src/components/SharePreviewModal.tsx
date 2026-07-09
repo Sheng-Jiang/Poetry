@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 interface SharePreviewModalProps {
   blob: Blob;
@@ -17,7 +18,12 @@ const SharePreviewModal: React.FC<SharePreviewModalProps> = ({ blob, filename, o
 
   if (!url) return null;
 
-  return (
+  // Rendered via a portal into document.body: ShareButton (and this modal)
+  // can be used from inside a `perspective`/`transform` ancestor (e.g. the
+  // battle card's flip animation), which would otherwise trap a
+  // `position: fixed` element inside that ancestor's bounds instead of the
+  // viewport.
+  return createPortal(
     <div className="share-preview-overlay" onClick={onClose}>
       <div className="share-preview-modal" onClick={(e) => e.stopPropagation()}>
         <img src={url} alt="分享图片预览" className="share-preview-image" />
@@ -31,7 +37,8 @@ const SharePreviewModal: React.FC<SharePreviewModalProps> = ({ blob, filename, o
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 
