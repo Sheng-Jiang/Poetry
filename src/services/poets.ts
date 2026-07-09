@@ -1,7 +1,7 @@
-import avatarLibai from '../assets/poet_libai.png';
-import avatarBaijuyi from '../assets/poet_baijuyi.png';
-import avatarLiqingzhao from '../assets/poet_liqingzhao.png';
-import avatarSushi from '../assets/poet_sushi.png';
+import avatarLibai from '../assets/poet_libai.jpg';
+import avatarBaijuyi from '../assets/poet_baijuyi.jpg';
+import avatarLiqingzhao from '../assets/poet_liqingzhao.jpg';
+import avatarSushi from '../assets/poet_sushi.jpg';
 
 export interface PoetConfig {
   id: 'libai' | 'baijuyi' | 'liqingzhao' | 'sushi';
