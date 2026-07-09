@@ -254,7 +254,7 @@ function footerSection(): Section {
       ctx.fillStyle = COLORS.textMuted;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
-      ctx.fillText('声律华章 · your-domain.com', WIDTH / 2, top);
+      ctx.fillText('声律华章 · poetry.thekingfilter.com', WIDTH / 2, top);
     },
   };
 }
