@@ -1779,7 +1779,10 @@ footer a:hover {
 }
 
 .card-back-footer {
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
   font-size: 0.78rem;
   color: var(--text-muted);
   border-top: 1px solid rgba(255, 255, 255, 0.05);
@@ -1824,5 +1827,119 @@ footer a:hover {
 
 .status-failed .poet-avatar {
   filter: grayscale(100%) opacity(40%);
+}
+
+/* Share preview modal */
+.share-preview-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(11, 13, 16, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 1.5rem;
+}
+
+.share-preview-modal {
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  padding: 1.5rem;
+  max-width: 420px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+}
+
+.share-preview-image {
+  max-width: 100%;
+  border-radius: 8px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+}
+
+.share-preview-hint {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.share-preview-actions {
+  display: flex;
+  gap: 1rem;
+}
+
+.share-preview-download,
+.share-preview-close {
+  padding: 0.5rem 1.25rem;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.share-preview-download {
+  background: var(--accent-gold);
+  color: #0b0d10;
+  font-weight: 600;
+}
+
+.share-preview-close {
+  background: transparent;
+  border: 1px solid var(--text-muted);
+  color: var(--text-secondary);
+}
+
+/* Share buttons */
+.share-icon-btn {
+  background: rgba(212, 177, 112, 0.12);
+  border: 1px solid rgba(212, 177, 112, 0.35);
+  color: var(--accent-gold);
+  border-radius: 6px;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.75rem;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.share-icon-btn:hover:not(:disabled) {
+  background: rgba(212, 177, 112, 0.22);
+}
+
+.share-icon-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.battle-share-all {
+  display: flex;
+  justify-content: center;
+  margin-top: 1.5rem;
+}
+
+.share-all-btn {
+  background: transparent;
+  border: 1px solid var(--accent-gold);
+  color: var(--accent-gold);
+  padding: 0.75rem 2rem;
+  font-family: 'Noto Serif SC', serif;
+  font-size: 1.05rem;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.share-all-btn:hover:not(:disabled) {
+  background: rgba(212, 177, 112, 0.12);
+}
+
+.share-all-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 

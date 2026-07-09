@@ -4,6 +4,8 @@ import type { PoemForm } from '@poetry/core';
 import { POETS } from '../services/poets';
 import { runPoetGeneration, assignProviders } from '../services/poetsBattle';
 import type { PoetState } from '../services/poetsBattle';
+import ShareButton from './ShareButton';
+import { renderPoetShareCard, renderBattleShareCard } from '../services/shareImage';
 
 interface CardState extends PoetState {
   isFlipped: boolean;
@@ -244,6 +246,19 @@ const PoetsBattlePage: React.FC = () => {
                   
                   <div className="card-back-footer">
                     <span>点击卡片翻回面</span>
+                    <span onClick={(e) => e.stopPropagation()}>
+                      <ShareButton
+                        className="share-icon-btn"
+                        filename={`声律华章-${poet.name}-分享.png`}
+                        shareTitle={`${poet.name}为你写的诗`}
+                        shareText={`${poet.name}挥毫写下：\n${card.poem}`}
+                        generate={() =>
+                          renderPoetShareCard({ poet, prompt: inputText, poem: card.poem })
+                        }
+                      >
+                        分享
+                      </ShareButton>
+                    </span>
                   </div>
                 </div>
               </div>
@@ -251,6 +266,28 @@ const PoetsBattlePage: React.FC = () => {
           );
         })}
       </div>
+
+      {Object.values(cards).some((c) => c.status === 'done') && (
+        <div className="battle-share-all">
+          <ShareButton
+            className="share-all-btn"
+            filename="声律华章-诗人大比拼-分享.png"
+            shareTitle="诗人大比拼"
+            shareText={`四大诗人齐聚一堂，为你的意境挥毫：${inputText}`}
+            generate={() =>
+              renderBattleShareCard({
+                prompt: inputText,
+                entries: POETS.filter((p) => cards[p.id].status === 'done').map((p) => ({
+                  poet: p,
+                  poem: cards[p.id].poem,
+                })),
+              })
+            }
+          >
+            分享全部
+          </ShareButton>
+        </div>
+      )}
     </div>
   );
 };
