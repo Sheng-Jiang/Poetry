@@ -1891,3 +1891,52 @@ footer a:hover {
   color: var(--text-secondary);
 }
 
+/* Share buttons */
+.share-icon-btn {
+  background: rgba(212, 177, 112, 0.12);
+  border: 1px solid rgba(212, 177, 112, 0.35);
+  color: var(--accent-gold);
+  border-radius: 6px;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.75rem;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.share-icon-btn:hover:not(:disabled) {
+  background: rgba(212, 177, 112, 0.22);
+}
+
+.share-icon-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.battle-share-all {
+  display: flex;
+  justify-content: center;
+  margin-top: 1.5rem;
+}
+
+.share-all-btn {
+  background: transparent;
+  border: 1px solid var(--accent-gold);
+  color: var(--accent-gold);
+  padding: 0.75rem 2rem;
+  font-family: 'Noto Serif SC', serif;
+  font-size: 1.05rem;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.share-all-btn:hover:not(:disabled) {
+  background: rgba(212, 177, 112, 0.12);
+}
+
+.share-all-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
