@@ -151,6 +151,58 @@ Gemini (the engine's error counts are the objective metric — see `DEPLOY-CLOUD
 - Deploy guide, console setup, troubleshooting, and the 8-input comparison protocol:
   `DEPLOY-CLOUDBASE.md`. Deploys are manual (`tcb` CLI) — CI only covers the Firebase flavor.
 
+### 6. The WeChat Mini Program flavor (`miniprogram/`, 诗人大比拼 port)
+
+A third flavor: a Taro + React WeChat Mini Program porting **诗人大比拼 (Poets' Battle)** —
+4 historical poets each write a poem from the same prompt, driven by 4 different LLMs in
+parallel, verified/corrected by the same local rhythm engine (`@poetry/core`, aliased in
+`miniprogram/config/index.ts`). It's the app's default (only) page — no toggle nav.
+Full setup/deploy steps: `miniprogram/SETUP.md`.
+- **Client auth mirrors flavor 5:** `@cloudbase/js-sdk` + `@cloudbase/adapter-wx_mp`
+  (registered via `cloudbase.useAdapters(adapter)` — **plural**; the singular `useAdapter`
+  doesn't exist and throws at module load, blanking the whole page before any render), one
+  fixed registered app user via `signInWithPassword`. Because every install shares that one
+  login, `context.OPENID` never identifies a real user in the cloud functions — the client
+  generates and persists its own `clientId` (`battleService.ts`) and passes it explicitly for
+  rate-limiting/HITL attribution instead.
+- **`cloudbase.init()` needs an explicit `timeout`** (`battleService.ts` sets 120000ms). The
+  SDK silently defaults to **15s**, far shorter than LLM generation latency — omitting this
+  makes the client report failure on calls the server is still successfully completing.
+- **LLM routing:** all 4 models go through one unified gateway, Tencent Cloud **TokenHub**
+  (`https://tokenhub.tencentmaas.com/v1`, OpenAI-compatible), one `TOKENHUB_API_KEY` shared
+  across all of them (console: `console.cloud.tencent.com/tokenhub/apikey`; enabled-model list:
+  `console.cloud.tencent.com/tokenhub/inference`). Service IDs are account-specific — re-check
+  the console if generation starts returning `不支持的模型`/401s, they're not the model's
+  well-known public name:
+
+  | Poet slot | Supplier | TokenHub model ID | Notes |
+  |---|---|---|---|
+  | 混元 | Tencent Hunyuan | `hy3` | fast (~2-25s), no thinking mode to disable |
+  | 通义 | Alibaba Qwen | `qwen3.5-plus` | send `enable_thinking: false` — default reasoning mode adds 50-100s+ for no quality gain here |
+  | DeepSeek | DeepSeek | `deepseek-v4-pro-202606` | fast (~10-20s), no thinking mode to disable |
+  | 智谱 | Zhipu GLM | `glm-5.2` | send `thinking: { type: 'disabled' }` — same reasoning-mode latency issue as Qwen |
+
+  `MODEL_ROUTES` in `cloudbase/functions/battle-generate/index.js` and `battle-complete/index.js`
+  (kept identical on purpose — dumb relays, same shape as flavor 4's `/api/generate`+`/api/complete`)
+  is the source of truth; `miniprogram/src/services/poets.ts`'s `ModelId`/`MODELS` must match it
+  exactly since the client passes these IDs straight through.
+- **Retry/timeout, twice:** `fetchWithRetry` must build a *fresh* `AbortSignal.timeout()` per
+  attempt (a single signal shared across retries expires on the first slow attempt and fails
+  every retry near-instantly). Even so, `AbortSignal.timeout()` was observed not reliably
+  aborting `fetch()` inside this CloudBase SCF sandbox — a `Promise.race`-based manual timeout
+  is the actual guarantee that the function returns before the platform's own hard kill.
+- **Tourist AppID (no real WeChat Mini Program account) blocks two different things** for
+  local DevTools testing: `wx.cloud` requires binding a real cloud environment (why this flavor
+  uses the client JS SDK instead), and WeChat's request-domain whitelist can never be configured
+  without a real account — locally, toggle DevTools' 详情 → 本地设置 →
+  "不校验合法域名…" or every CloudBase call 404s/hangs opaquely. A real AppID + registering
+  TokenHub's domain in 请求合法域名 is required before this reaches real devices.
+- Cloud functions (`cloudbase/functions/battle-generate|complete|retrieve|log/`) declared in
+  `cloudbaserc.json`, deployed the same way as flavor 5: `tcb fn deploy <name> -e $ENV --force`.
+  `battle-generate`/`battle-complete` both `require('@cloudbase/node-sdk')` — keep it declared
+  in their `package.json` `dependencies`, not just installed locally; a missing declaration
+  passes local checks but throws `Cannot find module` on every cold start once deployed.
+
 ## Conventions & gotchas
 
 - The Gemini API key normally lives **server-side** in the `GEMINI_KEY` secret; the client

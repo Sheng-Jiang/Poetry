@@ -22,13 +22,39 @@ This guide details the steps to set up, deploy, and verify the WeChat Mini Progr
 This port introduces 4 new cloud functions to relay LLM queries, retrieval calls, and logging server-side.
 
 ### Config Variables (Environment Keys)
-Go to the CloudBase console or use local environment injection. You need to configure the following environment keys:
-- `HUNYUAN_API_KEY`: Tencent Cloud API secret key for Hunyuan models
-- `HUNYUAN_BASE_URL`: Hunyuan API gateway endpoint (default: `https://api.hunyuan.cloud.tencent.com/v1`)
-- `MAAS_API_KEY`: API key for model marketplace models (Qwen, DeepSeek, GLM)
-- `MAAS_BASE_URL`: Endpoint for MaaS models (default: `https://api.lkeap.cloud.tencent.com/v1`)
+Go to the CloudBase console or use local environment injection (gitignored `.env` at repo
+root, injected into `cloudbaserc.json`'s `{{env.*}}` placeholders at deploy time). You need
+to configure the following environment keys:
+- `TOKENHUB_API_KEY`: Tencent Cloud **TokenHub** unified LLM gateway key — get it from
+  [console.cloud.tencent.com/tokenhub/apikey](https://console.cloud.tencent.com/tokenhub/apikey).
+  One key covers all 4 models below (`battle-generate`/`battle-complete` only).
+- `TOKENHUB_BASE_URL`: optional override, defaults to `https://tokenhub.tencentmaas.com/v1`
+  in code if unset.
 - `KB_API_KEY`: CloudBase management API Key (for Knowledge Base retrieval)
 - `KB_NAME`: CloudBase Knowledge Base ID (the existing `poetrycorpus_c2de`)
+
+#### The 4 LLM suppliers
+
+All 4 poets are driven by different models routed through the same TokenHub gateway. Model
+IDs are **account-specific service names**, not each vendor's public model name — if you see
+`不支持的模型` or a blanket 401 from all 4, the account's enabled model list has likely
+changed; check
+[console.cloud.tencent.com/tokenhub/inference](https://console.cloud.tencent.com/tokenhub/inference)
+and update `MODEL_ROUTES` in both `cloudbase/functions/battle-generate/index.js` and
+`battle-complete/index.js` (kept identical — update both), plus `ModelId`/`MODELS` in
+`miniprogram/src/services/poets.ts` to match.
+
+| Poet slot | Supplier | Model ID (as of 2026-07-11) | Reasoning-mode override |
+|---|---|---|---|
+| 混元 | Tencent Hunyuan | `hy3` | none needed (already fast) |
+| 通义 | Alibaba Qwen | `qwen3.5-plus` | `enable_thinking: false` |
+| DeepSeek | DeepSeek | `deepseek-v4-pro-202606` | none needed (already fast) |
+| 智谱 | Zhipu GLM | `glm-5.2` | `thinking: { type: 'disabled' }` |
+
+Qwen and GLM default to a "thinking"/reasoning mode that can add 50-100s+ of latency for no
+quality benefit on this task — the overrides above cut that to roughly 10-25s. If a future
+model swap adds a similarly slow "thinking" model, check that vendor's API docs for the
+equivalent parameter before assuming it's just slow.
 
 ### Deployment Commands
 Deploy the new functions from the root folder:
@@ -51,11 +77,13 @@ tcb fn deploy battle-log -e $E --force
 Ensure the following collections are created in your CloudBase Nosql Database:
 
 1. **`battle_rate_limits`**:
-   - Tracks per-OPENID daily budgets.
+   - Tracks per-client daily budgets, keyed by a client-generated `clientId` (all installs
+     share one CloudBase login, so `context.OPENID` can't distinguish real users — see
+     `battleService.ts`'s `clientId()`).
    - Set permission: **All users read/write denied** (cloud functions bypass database permission rules).
 
 2. **`battle_poems`**:
-   - Stores logs of generated battle poems.
+   - Stores logs of generated battle poems, `openId` field populated from the same `clientId`.
    - Set permission: **All users read/write denied**.
 
 Creation commands (optional if using console):
@@ -84,4 +112,29 @@ npm run build:weapp   # Produces production optimized build in dist/
 2. Click **Import Project** (导入项目).
 3. Select the `dist/` directory or the `miniprogram` root directory (the project configuration points to `./dist`).
 4. Set AppID to `touristappid` (or your real AppID).
-5. Open the console, verify Taro launches cleanly, and navigate to **诗人大比拼** via the view toggle navigation.
+5. **Under a tourist AppID, open 详情 (Details) → 本地设置 (Local Settings) and check
+   "不校验合法域名、web-view（业务域名）、TLS 版本以及 HTTPS 证书"** — a tourist AppID has
+   no console access to whitelist TokenHub's/CloudBase's domains, so without this every
+   cloud call fails opaquely (`CloudBase 初始化失败` with no detail, or a blanket auth
+   failure). Real devices need a real AppID with those domains registered under
+   请求合法域名 instead — this toggle only affects the local simulator.
+6. Open the console, verify Taro launches cleanly. 诗人大比拼 is the app's only page — it
+   loads directly, no navigation needed.
+
+### Troubleshooting
+
+- **Blank page on launch**: check the console for a `TypeError` at module load — most likely
+  cause is `cloudbase.useAdapters` (plural) being miscalled as `useAdapter`, which throws
+  before any UI renders.
+- **All 4 poets fail with a generic message despite the cloud function logs
+  (`tcb fn log battle-generate -e $E`) showing success**: the client gave up before the
+  server responded. Check that `cloudbase.init()` in `battleService.ts` sets an explicit
+  `timeout` — the SDK's undocumented default is **15 seconds**, far shorter than LLM
+  generation latency.
+- **A cloud function throws `Cannot find module '@cloudbase/node-sdk'` on cold start**: its
+  `package.json` is missing the dependency declaration (`installDependency: true` in
+  `cloudbaserc.json` runs `npm install` against exactly what's declared there, independent of
+  what's installed locally).
+- **Deployed function changes don't seem to take effect**: local edits to
+  `cloudbase/functions/*` are not live until you `tcb fn deploy <name> -e $E --force` again —
+  there's no watch/auto-deploy for cloud functions.
