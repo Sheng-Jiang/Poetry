@@ -1,4 +1,4 @@
-import Taro from '@tarojs/taro';
+import cloudbase from '@cloudbase/js-sdk';
 import { checkPoem, extractPoem } from '@poetry/core';
 import type { PoemForm, PoemReference } from '@poetry/core';
 import { buildGeneratePrompt, buildCorrectionPrompt } from './prompts';
@@ -23,9 +23,40 @@ export interface PoetResult {
   model: ModelId;
 }
 
+const ENV_ID = 'poetry-d1gtn4dqt7cf6c57b';
+const ACCESS_KEY = 'eyJhbGciOiJSUzI1NiIsImtpZCI6IjlkMWRjMzFlLWI0ZDAtNDQ4Yi1hNzZmLWIwY2M2M2Q4MTQ5OCJ9.eyJpc3MiOiJodHRwczovL3BvZXRyeS1kMWd0bjRkcXQ3Y2Y2YzU3Yi5hcC1zaGFuZ2hhaS50Y2ItYXBpLnRlbmNlbnRjbG91ZGFwaS5jb20iLCJzdWIiOiJhbm9uIiwiYXVkIjoicG9ldHJ5LWQxZ3RuNGRxdDdjZjZjNTdiIiwiZXhwIjo0MDg2OTQ1MTg4LCJpYXQiOjE3ODMyNjE5ODgsIm5vbmNlIjoieUtaaE53dlhRSFNIMXYzczhBQ1RldyIsImF0X2hhc2giOiJ5S1poTnd2WFFIU0gxdjNzOEFDVGV3IiwibmFtZSI6IkFub255bW91cyIsInNjb3BlIjoiYW5vbnltb3VzIiwicHJvamVjdF9pZCI6InBvZXRyeS1kMWd0bjRkcXQ3Y2Y2YzU3YiIsIm1ldGEiOnsicGxhdGZvcm0iOiJQdWJsaXNoYWJsZUtleSJ9LCJ1c2VyX3R5cGUiOiIiLCJjbGllbnRfdHlwZSI6ImNsaWVudF91c2VyIiwiaXNfc3lzdGVtX2FkbWluIjpmYWxzZX0.UE4Pk_c3lvQPjsNZ4FHChjPz2KnuS216MetiNtwCaOQJNL36IsJtCTLLbvuUDtuAwqqCBY4x8G4pJ3UO1B0mwvsxxxdKbkmt3iandSlxkMRFccR9gJSdsjwzbGK7y-MyTYwcsPjfqxAqySLvNaut9suI6OqQGhBsb1XGV_yfwYErDkbkdiGcukJTDyVTLQD0juYaLvmuuMVG5UQYqSW1NzLPxRYu49nuRFDnFKSOT3ZSKJzFLJ4mAgw1sevt8Clm5Tw5kDLNuu-OXebQGum3bK4WQm3QbghgWReoYTqm032NFEGZ95Kv-ytyU0T5xJaCY6q0n4_iW83gwLJJxmrsuw';
+const TCB_USER = 'poetry-app';
+const TCB_PASSWORD = 'z!z3dwUwT-a4A6L';
+
+type App = ReturnType<typeof cloudbase.init>;
+let appPromise: Promise<App> | null = null;
+
+function getApp(): Promise<App> {
+  if (!appPromise) {
+    appPromise = (async () => {
+      const app = cloudbase.init({
+        env: ENV_ID,
+        accessKey: ACCESS_KEY,
+      });
+      const { error } = await app.auth().signInWithPassword({
+        username: TCB_USER,
+        password: TCB_PASSWORD,
+      });
+      if (error) throw new Error(error.message ?? String(error));
+      return app;
+    })().catch((err: unknown) => {
+      appPromise = null;
+      const detail = err instanceof Error ? err.message : String(err);
+      throw new Error(`CloudBase 初始化失败: ${detail}`);
+    });
+  }
+  return appPromise;
+}
+
 async function retrieveSimilar(text: string, author: string, topK = 5): Promise<PoemReference[]> {
   try {
-    const res = await Taro.cloud.callFunction({
+    const app = await getApp();
+    const res = await app.callFunction({
       name: 'battle-retrieve',
       data: { text, author, topK }
     });
@@ -38,7 +69,8 @@ async function retrieveSimilar(text: string, author: string, topK = 5): Promise<
 }
 
 async function callGenerate(prompt: string, model: ModelId): Promise<string> {
-  const res = await Taro.cloud.callFunction({
+  const app = await getApp();
+  const res = await app.callFunction({
     name: 'battle-generate',
     data: { prompt, model }
   });
@@ -50,7 +82,8 @@ async function callGenerate(prompt: string, model: ModelId): Promise<string> {
 }
 
 async function callComplete(prompt: string, model: ModelId): Promise<string> {
-  const res = await Taro.cloud.callFunction({
+  const app = await getApp();
+  const res = await app.callFunction({
     name: 'battle-complete',
     data: { prompt, model }
   });
@@ -73,7 +106,8 @@ async function logPoetGeneration(
   isFullyValid: boolean
 ): Promise<void> {
   try {
-    await Taro.cloud.callFunction({
+    const app = await getApp();
+    await app.callFunction({
       name: 'battle-log',
       data: {
         inputText,
