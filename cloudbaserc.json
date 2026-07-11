@@ -50,6 +50,26 @@
         "MAAS_API_KEY": "{{env.MAAS_API_KEY}}",
         "MAAS_BASE_URL": "{{env.MAAS_BASE_URL}}"
       }
+    },
+    {
+      "name": "battle-retrieve",
+      "runtime": "Nodejs18.15",
+      "memorySize": 128,
+      "timeout": 15,
+      "handler": "index.main",
+      "installDependency": false,
+      "envVariables": {
+        "KB_API_KEY": "{{env.KB_API_KEY}}",
+        "KB_NAME": "{{env.KB_NAME}}"
+      }
+    },
+    {
+      "name": "battle-log",
+      "runtime": "Nodejs18.15",
+      "memorySize": 128,
+      "timeout": 10,
+      "handler": "index.main",
+      "installDependency": true
     }
   ]
 }
