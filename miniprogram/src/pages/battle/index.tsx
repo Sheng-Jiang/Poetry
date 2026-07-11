@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { View, Text, Textarea, Picker, Button } from '@tarojs/components'
-import Taro from '@tarojs/taro'
+import Taro, { useShareAppMessage } from '@tarojs/taro'
 import { FORM_LABELS } from '@poetry/core'
 import type { PoemForm } from '@poetry/core'
 import { POETS, assignModels } from '../../services/poets'
 import { runPoetGeneration } from '../../services/battleService'
 import type { PoetState } from '../../services/battleService'
 import type { ModelId } from '../../services/poets'
+import { copyPoemToClipboard, getWeChatShareConfig } from '../../services/shareService'
 import BattleCard from '../../components/BattleCard'
 import './index.css'
 
@@ -141,9 +142,23 @@ export default function BattlePage() {
     }))
   }
 
-  const handleShareClick = (poetId: string, e: any) => {
-    // Sharing logic will be implemented in Task 6
-    console.log('Clicked share for poet:', poetId, e)
+  useShareAppMessage(() => {
+    const finishedPoet = Object.values(cards).find((c) => c.status === 'done')
+    if (finishedPoet) {
+      const poetConfig = POETS.find((p) => p.id === finishedPoet.poetId)
+      return getWeChatShareConfig(poetConfig?.name, finishedPoet.poem, inputText)
+    }
+    return getWeChatShareConfig()
+  })
+
+  const handleShareClick = (poetId: string) => {
+    const card = cards[poetId]
+    if (card.status === 'done') {
+      const poetConfig = POETS.find((p) => p.id === poetId)
+      if (poetConfig) {
+        copyPoemToClipboard(poetConfig.name, card.poem, inputText)
+      }
+    }
   }
 
   const navigateToComposer = () => {
