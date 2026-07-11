@@ -22,6 +22,34 @@
         "KB_API_KEY": "{{env.KB_API_KEY}}",
         "KB_NAME": "{{env.KB_NAME}}"
       }
+    },
+    {
+      "name": "battle-generate",
+      "runtime": "Nodejs18.15",
+      "memorySize": 256,
+      "timeout": 120,
+      "handler": "index.main",
+      "installDependency": true,
+      "envVariables": {
+        "HUNYUAN_API_KEY": "{{env.HUNYUAN_API_KEY}}",
+        "HUNYUAN_BASE_URL": "{{env.HUNYUAN_BASE_URL}}",
+        "MAAS_API_KEY": "{{env.MAAS_API_KEY}}",
+        "MAAS_BASE_URL": "{{env.MAAS_BASE_URL}}"
+      }
+    },
+    {
+      "name": "battle-complete",
+      "runtime": "Nodejs18.15",
+      "memorySize": 256,
+      "timeout": 120,
+      "handler": "index.main",
+      "installDependency": true,
+      "envVariables": {
+        "HUNYUAN_API_KEY": "{{env.HUNYUAN_API_KEY}}",
+        "HUNYUAN_BASE_URL": "{{env.HUNYUAN_BASE_URL}}",
+        "MAAS_API_KEY": "{{env.MAAS_API_KEY}}",
+        "MAAS_BASE_URL": "{{env.MAAS_BASE_URL}}"
+      }
     }
   ]
 }
