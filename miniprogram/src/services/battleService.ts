@@ -1,8 +1,12 @@
 import cloudbase from '@cloudbase/js-sdk';
+import adapter from '@cloudbase/adapter-wx_mp';
 import { checkPoem, extractPoem } from '@poetry/core';
 import type { PoemForm, PoemReference } from '@poetry/core';
 import { buildGeneratePrompt, buildCorrectionPrompt } from './prompts';
 import { POETS, type PoetConfig, type ModelId } from './poets';
+
+// Register WeChat Mini Program adapter for CloudBase HTTP networking
+cloudbase.useAdapter(adapter);
 
 export interface PoetState {
   poetId: string;
