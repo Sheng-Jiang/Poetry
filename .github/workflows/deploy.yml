@@ -11,12 +11,32 @@ name: CI & Deploy to Firebase
 # Note: we use `npm install` (not `npm ci`) because the committed lockfiles are
 # generated on macOS and omit Linux-only optional deps (e.g. @emnapi/* wasm
 # fallbacks); the Linux runner resolves the right platform binaries at install.
+#
+# paths-ignore below skips this whole workflow (including the Firebase deploy)
+# for changes confined to the WeChat 小程序/CloudBase flavor or docs — those are
+# deployed separately via `tcb fn deploy` (see miniprogram/SETUP.md /
+# DEPLOY-CLOUDBASE.md) and have no bearing on the Firebase Hosting/Functions
+# build. A push that touches both an ignored path and a real Firebase-relevant
+# file still runs normally — paths-ignore only skips when EVERY changed file
+# matches.
 
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'miniprogram/**'
+      - 'cloudbase/**'
+      - 'docs/**'
+      - '.superpowers/**'
+      - '**/*.md'
   pull_request:
     branches: [main]
+    paths-ignore:
+      - 'miniprogram/**'
+      - 'cloudbase/**'
+      - 'docs/**'
+      - '.superpowers/**'
+      - '**/*.md'
   workflow_dispatch:
 
 permissions:
