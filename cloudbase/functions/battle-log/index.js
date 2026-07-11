@@ -10,7 +10,8 @@ const app = tcb.init({ env: tcb.SYMBOL_CURRENT_ENV });
 const db = app.database();
 
 exports.main = async (event, context) => {
-  const openId = (context && context.OPENID) || 'anonymous';
+  const clientId = typeof event.clientId === 'string' ? event.clientId.slice(0, 128) : '';
+  const openId = clientId || (context && context.OPENID) || 'anonymous';
   const {
     inputText,
     provider,

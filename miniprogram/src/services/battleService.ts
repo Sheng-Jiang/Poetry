@@ -1,3 +1,4 @@
+import Taro from '@tarojs/taro';
 import cloudbase from '@cloudbase/js-sdk';
 import adapter from '@cloudbase/adapter-wx_mp';
 import { checkPoem, extractPoem } from '@poetry/core';
@@ -5,8 +6,8 @@ import type { PoemForm, PoemReference } from '@poetry/core';
 import { buildGeneratePrompt, buildCorrectionPrompt } from './prompts';
 import { POETS, type PoetConfig, type ModelId } from './poets';
 
-// Register WeChat Mini Program adapter for CloudBase HTTP networking
-cloudbase.useAdapter(adapter);
+// 注册微信小程序适配器，供 CloudBase SDK 发起 HTTP 网络请求
+cloudbase.useAdapters(adapter);
 
 export interface PoetState {
   poetId: string;
@@ -41,12 +42,24 @@ function getApp(): Promise<App> {
       const app = cloudbase.init({
         env: ENV_ID,
         accessKey: ACCESS_KEY,
+        // 默认请求超时明显短于云函数本身的 130s 上限：诗作生成/校对耗时可达一分钟以上，
+        // 短超时会导致客户端在服务端已经成功返回之前就先行放弃，误报"生成失败"。
+        timeout: 120000,
       });
       const { error } = await app.auth().signInWithPassword({
         username: TCB_USER,
         password: TCB_PASSWORD,
       });
-      if (error) throw new Error(error.message ?? String(error));
+      // CloudBase 的 AuthError 通常 message 为空，真正的诊断信息在 helpMessage/category/code 里
+      if (error) {
+        const detail =
+          (error as { message?: string; helpMessage?: string; category?: string; code?: string }).message ||
+          (error as { helpMessage?: string }).helpMessage ||
+          (error as { category?: string; code?: string }).category ||
+          (error as { code?: string }).code ||
+          String(error);
+        throw new Error(detail);
+      }
       return app;
     })().catch((err: unknown) => {
       appPromise = null;
@@ -57,6 +70,28 @@ function getApp(): Promise<App> {
   return appPromise;
 }
 
+const CLIENT_ID_KEY = 'poetry_client_id';
+
+// 由于所有安装共用同一个 CloudBase 登录态，context.OPENID 无法区分真实用户，
+// 改为客户端自持一个持久化的匿名 ID，供后端按用户维度限流与归因日志。
+function clientId(): string {
+  let id = Taro.getStorageSync(CLIENT_ID_KEY) as string;
+  if (!id) {
+    id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+    Taro.setStorageSync(CLIENT_ID_KEY, id);
+  }
+  return id;
+}
+
+// 云函数崩溃/未部署/冷启动失败时 res.result 可能整体缺失（而非 { error } 结构化返回），
+// 此时改用 SDK 顶层的 errMsg/requestId 兜底，避免解构 undefined 崩溃且不可诊断。
+function resultOf<T>(res: { result?: T; errMsg?: string; requestId?: string }, fnName: string): T {
+  if (res.result === undefined) {
+    throw new Error(`${fnName} 调用失败: ${res.errMsg || '云函数未返回结果，可能尚未部署或冷启动崩溃'}`);
+  }
+  return res.result;
+}
+
 async function retrieveSimilar(text: string, author: string, topK = 5): Promise<PoemReference[]> {
   try {
     const app = await getApp();
@@ -64,7 +99,7 @@ async function retrieveSimilar(text: string, author: string, topK = 5): Promise<
       name: 'battle-retrieve',
       data: { text, author, topK }
     });
-    const data = res.result as { results?: PoemReference[] };
+    const data = resultOf(res, 'battle-retrieve') as { results?: PoemReference[] };
     return Array.isArray(data.results) ? data.results : [];
   } catch (err) {
     console.error('retrieveSimilar failed in miniprogram:', err);
@@ -76,9 +111,9 @@ async function callGenerate(prompt: string, model: ModelId): Promise<string> {
   const app = await getApp();
   const res = await app.callFunction({
     name: 'battle-generate',
-    data: { prompt, model }
+    data: { prompt, model, clientId: clientId() }
   });
-  const data = res.result as { text?: string; error?: string };
+  const data = resultOf(res, 'battle-generate') as { text?: string; error?: string };
   if (data.error) {
     throw new Error(data.error);
   }
@@ -89,9 +124,9 @@ async function callComplete(prompt: string, model: ModelId): Promise<string> {
   const app = await getApp();
   const res = await app.callFunction({
     name: 'battle-complete',
-    data: { prompt, model }
+    data: { prompt, model, clientId: clientId() }
   });
-  const data = res.result as { text?: string; error?: string };
+  const data = resultOf(res, 'battle-complete') as { text?: string; error?: string };
   if (data.error) {
     throw new Error(data.error);
   }
@@ -124,6 +159,7 @@ async function logPoetGeneration(
         totalRounds,
         isFullyValid,
         poet: poetName,
+        clientId: clientId(),
       }
     });
   } catch (err) {
@@ -194,7 +230,7 @@ export async function runPoetGeneration(
       errors: [errMsg],
       rounds: 1,
     });
-    throw err;
+    throw new Error(errMsg);
   }
 
   let currentPoem = extractPoem(latestMarkdown);
@@ -241,7 +277,7 @@ export async function runPoetGeneration(
       errors: [],
       rounds: 1,
     });
-    await logPoetGeneration(inputText, poet.name, model, form, currentPoem, latestMarkdown, iterations, 1, true);
+    void logPoetGeneration(inputText, poet.name, model, form, currentPoem, latestMarkdown, iterations, 1, true);
     return {
       finalPoem: currentPoem,
       fullMarkdown: latestMarkdown,
@@ -281,7 +317,7 @@ export async function runPoetGeneration(
         errors: [errMsg],
         rounds: round,
       });
-      throw err;
+      throw new Error(errMsg);
     }
 
     const corrected = extractPoem(latestMarkdown);
@@ -325,7 +361,7 @@ export async function runPoetGeneration(
         errors: [],
         rounds: round,
       });
-      await logPoetGeneration(inputText, poet.name, model, form, currentPoem, latestMarkdown, iterations, round, true);
+      void logPoetGeneration(inputText, poet.name, model, form, currentPoem, latestMarkdown, iterations, round, true);
       return {
         finalPoem: currentPoem,
         fullMarkdown: latestMarkdown,
@@ -352,7 +388,7 @@ export async function runPoetGeneration(
     rounds: iterations.length,
   });
 
-  await logPoetGeneration(
+  void logPoetGeneration(
     inputText,
     poet.name,
     model,

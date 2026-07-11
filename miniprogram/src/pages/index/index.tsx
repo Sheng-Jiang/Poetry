@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { View, Text, Textarea, Picker, Button } from '@tarojs/components'
-import { useShareAppMessage } from '@tarojs/taro'
+import { View, Text, Textarea, Picker, Button, Canvas } from '@tarojs/components'
+import Taro, { useShareAppMessage } from '@tarojs/taro'
 import { FORM_LABELS } from '@poetry/core'
 import type { PoemForm } from '@poetry/core'
 import { POETS, assignModels } from '../../services/poets'
@@ -8,7 +8,9 @@ import { runPoetGeneration } from '../../services/battleService'
 import type { PoetState } from '../../services/battleService'
 import type { ModelId } from '../../services/poets'
 import { copyPoemToClipboard, getWeChatShareConfig } from '../../services/shareService'
+import { renderBattleShareCard } from '../../services/shareImage'
 import BattleCard from '../../components/BattleCard'
+import SharePreviewModal from '../../components/SharePreviewModal'
 import './index.css'
 
 interface CardState extends PoetState {
@@ -34,6 +36,8 @@ export default function Index() {
   const [formIndex, setFormIndex] = useState(1) // Defaults to 7-jueju
   const [cards, setCards] = useState<Record<string, CardState>>(INITIAL_STATES)
   const [isFighting, setIsFighting] = useState(false)
+  const [shareAllImage, setShareAllImage] = useState<string | null>(null)
+  const [generatingShareAll, setGeneratingShareAll] = useState(false)
 
   const selectedForm = FORM_OPTIONS[formIndex].value
 
@@ -162,6 +166,25 @@ export default function Index() {
     }
   }
 
+  const hasFinishedPoet = Object.values(cards).some((c) => c.status === 'done')
+
+  const handleShareAll = async () => {
+    const entries = POETS
+      .filter((p) => cards[p.id].status === 'done')
+      .map((p) => ({ poet: p, poem: cards[p.id].poem }))
+    if (entries.length === 0) return
+
+    setGeneratingShareAll(true)
+    try {
+      const tempFilePath = await renderBattleShareCard({ entries, prompt: inputText })
+      setShareAllImage(tempFilePath)
+    } catch {
+      Taro.showToast({ title: '生成分享图失败，请重试', icon: 'none' })
+    } finally {
+      setGeneratingShareAll(false)
+    }
+  }
+
   return (
     <View className='battle-container'>
       <View className='battle-intro'>
@@ -222,6 +245,28 @@ export default function Index() {
           />
         ))}
       </View>
+
+      {hasFinishedPoet && (
+        <View className='battle-share-all'>
+          <Button
+            className='share-all-btn'
+            onTap={handleShareAll}
+            disabled={generatingShareAll}
+          >
+            {generatingShareAll ? '生成中…' : '分享全部'}
+          </Button>
+        </View>
+      )}
+
+      {/* 离屏绘图画布：用于生成"分享全部"长图，视觉上移出屏幕外，尺寸在 shareImage.ts 内动态设置 */}
+      <Canvas type='2d' id='share-canvas' className='share-canvas-offscreen' />
+
+      {shareAllImage && (
+        <SharePreviewModal
+          imagePath={shareAllImage}
+          onClose={() => setShareAllImage(null)}
+        />
+      )}
 
       <View className='ai-label-footer'>
         <Text className='ai-label-text'>内容由 AI 生成 • 仅供参考与娱乐</Text>

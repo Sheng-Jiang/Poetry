@@ -1,12 +1,12 @@
 /**
  * battle-generate — Streaming-capable LLM relay for 诗人大比拼.
  *
- * Routes to one of 4 Chinese LLMs via OpenAI-compatible chat completions:
- *   - hunyuan-turbos-latest → Tencent Hunyuan domestic API
- *   - qwen-plus / deepseek-chat / glm-4-flash → Tencent MaaS marketplace
+ * 经由腾讯云 TokenHub 统一网关（tokenhub.tencentmaas.com）以 OpenAI 兼容协议
+ * 路由至 4 个模型：hy3（混元）/ qwen3.5-plus（通义）/
+ * deepseek-v4-pro-202606（DeepSeek）/ glm-5.2（智谱）。
  *
  * Rate-limited per OPENID (150 calls/day) via CloudBase database.
- * API keys sourced from function environment variables.
+ * API key sourced from function environment variables.
  */
 
 const tcb = require('@cloudbase/node-sdk');
@@ -15,23 +15,15 @@ const db = app.database();
 
 const DAILY_LIMIT = 150;
 
+const TOKENHUB_BASE_URL = process.env.TOKENHUB_BASE_URL || 'https://tokenhub.tencentmaas.com/v1';
+
+// qwen3.5-plus/glm-5.2 默认开启思维链，耗时可达 100s+ 且不稳定；关闭后实测
+// 降至 10-25s，输出质量不受影响。extraBody 按各家关闭思考的约定合入请求体。
 const MODEL_ROUTES = {
-  'hunyuan-turbos-latest': {
-    envKey: 'HUNYUAN_API_KEY',
-    baseUrl: process.env.HUNYUAN_BASE_URL || 'https://api.hunyuan.cloud.tencent.com/v1',
-  },
-  'qwen-plus': {
-    envKey: 'MAAS_API_KEY',
-    baseUrl: process.env.MAAS_BASE_URL || 'https://api.lkeap.cloud.tencent.com/v1',
-  },
-  'deepseek-chat': {
-    envKey: 'MAAS_API_KEY',
-    baseUrl: process.env.MAAS_BASE_URL || 'https://api.lkeap.cloud.tencent.com/v1',
-  },
-  'glm-4-flash': {
-    envKey: 'MAAS_API_KEY',
-    baseUrl: process.env.MAAS_BASE_URL || 'https://api.lkeap.cloud.tencent.com/v1',
-  },
+  'hy3': { envKey: 'TOKENHUB_API_KEY', baseUrl: TOKENHUB_BASE_URL },
+  'qwen3.5-plus': { envKey: 'TOKENHUB_API_KEY', baseUrl: TOKENHUB_BASE_URL, extraBody: { enable_thinking: false } },
+  'deepseek-v4-pro-202606': { envKey: 'TOKENHUB_API_KEY', baseUrl: TOKENHUB_BASE_URL },
+  'glm-5.2': { envKey: 'TOKENHUB_API_KEY', baseUrl: TOKENHUB_BASE_URL, extraBody: { thinking: { type: 'disabled' } } },
 };
 
 /**
@@ -78,12 +70,32 @@ async function checkBudget(openId) {
 }
 
 /**
- * Robust fetch with exponential backoff retry for 429 / 5xx.
+ * SCF 沙箱环境下 AbortSignal.timeout() 并不总能可靠中止 fetch()——曾实测出现请求
+ * 挂到云函数自身 130s 硬超时被平台强杀、而不是被这里的 signal 提前中止的情况。
+ * 用 Promise.race 兜底：无论底层 fetch 是否真正响应 abort，都保证在 ms 后拿回控制权。
  */
-async function fetchWithRetry(url, options, retries = 2, delay = 1500) {
+function raceTimeout(promise, ms) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      const err = new Error(`请求超过 ${ms}ms 未响应`);
+      err.name = 'TimeoutError';
+      reject(err);
+    }, ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * Robust fetch with exponential backoff retry for 429 / 5xx.
+ * buildOptions() 每次重试都要重新调用——AbortSignal.timeout() 从创建时刻起计时，
+ * 若在外层只创建一次并跨重试复用，慢请求耗尽首次超时后，后续重试会立即因同一个
+ * 已过期的 signal 而失败，重试形同虚设。
+ */
+async function fetchWithRetry(url, buildOptions, retries = 2, delay = 1500, timeoutMs = 100000) {
   for (let i = 0; i <= retries; i++) {
     try {
-      const res = await fetch(url, options);
+      const res = await raceTimeout(fetch(url, buildOptions()), timeoutMs);
       if ((res.status === 429 || res.status >= 500) && i < retries) {
         console.warn(`LLM API: HTTP ${res.status}, retrying in ${delay}ms (attempt ${i + 1})...`);
         await new Promise((r) => setTimeout(r, delay));
@@ -92,7 +104,9 @@ async function fetchWithRetry(url, options, retries = 2, delay = 1500) {
       }
       return res;
     } catch (err) {
-      if (i === retries) throw err;
+      // 超时通常说明模型生成本身较慢，同预算重试大概率再次超时，直接失败更快，
+      // 避免在单次云函数调用的时间上限内被无谓的重试耗尽。
+      if (i === retries || err.name === 'TimeoutError') throw err;
       console.warn(`LLM API network error: ${err}, retrying in ${delay}ms (attempt ${i + 1})...`);
       await new Promise((r) => setTimeout(r, delay));
       delay *= 2;
@@ -102,7 +116,7 @@ async function fetchWithRetry(url, options, retries = 2, delay = 1500) {
 }
 
 exports.main = async (event, context) => {
-  const { prompt, model } = event;
+  const { prompt, model, clientId } = event;
   if (!prompt || typeof prompt !== 'string') {
     return { error: '缺少 prompt' };
   }
@@ -112,7 +126,10 @@ exports.main = async (event, context) => {
     return { error: `不支持的模型: ${model}` };
   }
 
-  const openId = (context && context.OPENID) || 'anonymous';
+  const openId =
+    (typeof clientId === 'string' && clientId.slice(0, 128)) ||
+    (context && context.OPENID) ||
+    'anonymous';
   const allowed = await checkBudget(openId);
   if (!allowed) {
     return { error: '今日生成次数已达上限，请明日再来。' };
@@ -126,7 +143,7 @@ exports.main = async (event, context) => {
   try {
     const res = await fetchWithRetry(
       `${route.baseUrl}/chat/completions`,
-      {
+      () => ({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -136,9 +153,11 @@ exports.main = async (event, context) => {
           model,
           messages: [{ role: 'user', content: prompt }],
           stream: false,
+          ...(route.extraBody || {}),
         }),
-        signal: AbortSignal.timeout(90000),
-      }
+        // 单次预算留够到函数超时前，超时不重试（见 fetchWithRetry 注释）
+        signal: AbortSignal.timeout(110000),
+      })
     );
 
     if (!res.ok) {

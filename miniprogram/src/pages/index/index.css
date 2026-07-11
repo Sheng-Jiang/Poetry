@@ -119,6 +119,39 @@
   margin-bottom: 40rpx;
 }
 
+.battle-share-all {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 40rpx;
+}
+
+.share-all-btn {
+  background: transparent;
+  border: 1px solid #d4b170;
+  color: #d4b170;
+  font-family: "Noto Serif SC", serif;
+  font-size: 28rpx;
+  border-radius: 8rpx;
+  height: 72rpx;
+  line-height: 72rpx;
+  padding: 0 48rpx;
+  margin: 0;
+}
+
+.share-all-btn[disabled] {
+  opacity: 0.6;
+  border-color: #64748b;
+  color: #64748b;
+}
+
+.share-canvas-offscreen {
+  position: fixed;
+  top: -9999px;
+  left: -9999px;
+  width: 375px;
+  height: 1px;
+}
+
 .ai-label-footer {
   margin-top: auto;
   padding: 24rpx 0;

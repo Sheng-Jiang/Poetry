@@ -49,12 +49,12 @@ export function getWeChatShareConfig(
     const snippet = poem.split('\n')[0] || '';
     return {
       title: `「${poetName}」为我的意境吟得一首佳作：“${snippet}”`,
-      path: `/pages/battle/index?prompt=${encodeURIComponent(prompt)}&poet=${encodeURIComponent(poetName)}`,
+      path: `/pages/index/index?prompt=${encodeURIComponent(prompt)}&poet=${encodeURIComponent(poetName)}`,
     };
   }
 
   return {
     title: '声律华章 · 诗人大比拼',
-    path: '/pages/battle/index',
+    path: '/pages/index/index',
   };
 }

@@ -47,13 +47,14 @@ export const POETS: PoetConfig[] = [
   }
 ];
 
-export type ModelId = 'hunyuan-turbos-latest' | 'qwen-plus' | 'deepseek-chat' | 'glm-4-flash';
+// 与 TokenHub 网关（tokenhub.tencentmaas.com）控制台已开通的服务 ID 一一对应
+export type ModelId = 'hy3' | 'qwen3.5-plus' | 'deepseek-v4-pro-202606' | 'glm-5.2';
 
 export const MODELS: { id: ModelId; label: string }[] = [
-  { id: 'hunyuan-turbos-latest', label: '混元' },
-  { id: 'qwen-plus', label: '通义' },
-  { id: 'deepseek-chat', label: 'DeepSeek' },
-  { id: 'glm-4-flash', label: '智谱' },
+  { id: 'hy3', label: '混元' },
+  { id: 'qwen3.5-plus', label: '通义' },
+  { id: 'deepseek-v4-pro-202606', label: 'DeepSeek' },
+  { id: 'glm-5.2', label: '智谱' },
 ];
 
 /** Randomly assigns 4 models to 4 poets (1:1 mapping, reshuffled each play). */
