@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
-import { View } from '@tarojs/components'
+import { View, Button } from '@tarojs/components'
+import Taro from '@tarojs/taro'
 import { checkPoem, detectIntent } from '@poetry/core'
 import type { CheckResult } from '@poetry/core'
 import SmartComposer from '../../components/SmartComposer'
@@ -17,8 +18,16 @@ export default function Index() {
     setCheckResult(intent.kind === 'poem' ? checkPoem(inputText) : null)
   }, [inputText, intent.kind])
 
+  const navigateToBattle = () => {
+    Taro.redirectTo({ url: '/pages/battle/index' })
+  }
+
   return (
     <View className='app-container'>
+      <View className='view-toggle-bar'>
+        <Button className='toggle-btn active'>格律写诗</Button>
+        <Button className='toggle-btn' onTap={navigateToBattle}>诗人大比拼</Button>
+      </View>
       <SmartComposer inputText={inputText} intent={intent} onTextChange={setInputText} />
       {checkResult && <ResultsPanel result={checkResult} />}
     </View>
