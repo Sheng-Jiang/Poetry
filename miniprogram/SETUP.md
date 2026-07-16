@@ -5,8 +5,10 @@ This guide details the steps to set up, deploy, and verify the WeChat Mini Progr
 ## Prerequisites
 
 1. **WeChat Mini Program AppID**:
-   - For local development, this project is configured to use the WeChat Tourist ID (`touristappid`).
-   - For production, apply for an AppID on the [WeChat Mini Program Console](https://mp.weixin.qq.com). Update `appid` in [miniprogram/project.config.json](file:///Users/sheng/Developer/Poetry/miniprogram/project.config.json) when ready.
+   - Registered as 「为你赋诗一首」, AppID `wx07f6812199ba3045` — already set in
+     [miniprogram/project.config.json](file:///Users/sheng/Developer/Poetry/miniprogram/project.config.json).
+   - Publishing steps (console setup, domain whitelist, review, release): see
+     [PUBLISH.md](./PUBLISH.md).
 
 2. **CloudBase CLI**:
    - Installed globally: `npm install -g @cloudbase/cli`

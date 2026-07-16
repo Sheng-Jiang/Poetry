@@ -157,7 +157,8 @@ A third flavor: a Taro + React WeChat Mini Program porting **诗人大比拼 (Po
 4 historical poets each write a poem from the same prompt, driven by 4 different LLMs in
 parallel, verified/corrected by the same local rhythm engine (`@poetry/core`, aliased in
 `miniprogram/config/index.ts`). It's the app's default (only) page — no toggle nav.
-Full setup/deploy steps: `miniprogram/SETUP.md`.
+Full setup/deploy steps: `miniprogram/SETUP.md`; publish/release checklist
+(registered as 为你赋诗一首, AppID `wx07f6812199ba3045`): `miniprogram/PUBLISH.md`.
 - **Client auth mirrors flavor 5:** `@cloudbase/js-sdk` + `@cloudbase/adapter-wx_mp`
   (registered via `cloudbase.useAdapters(adapter)` — **plural**; the singular `useAdapter`
   doesn't exist and throws at module load, blanking the whole page before any render), one
