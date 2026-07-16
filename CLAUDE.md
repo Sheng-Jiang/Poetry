@@ -196,7 +196,10 @@ Full setup/deploy steps: `miniprogram/SETUP.md`.
   uses the client JS SDK instead), and WeChat's request-domain whitelist can never be configured
   without a real account — locally, toggle DevTools' 详情 → 本地设置 →
   "不校验合法域名…" or every CloudBase call 404s/hangs opaquely. A real AppID + registering
-  TokenHub's domain in 请求合法域名 is required before this reaches real devices.
+  the CloudBase endpoints in the MP console is required before this reaches real devices:
+  请求合法域名 `https://<envId>.<region>.tcb-api.tencentcloudapi.com`, socket 合法域名
+  `wss://tcb-ws.tencentcloudapi.com`. (TokenHub is only called server-side by the cloud
+  functions — its domain does **not** belong in the client whitelist.)
 - Cloud functions (`cloudbase/functions/battle-generate|complete|retrieve|log/`) declared in
   `cloudbaserc.json`, deployed the same way as flavor 5: `tcb fn deploy <name> -e $ENV --force`.
   `battle-generate`/`battle-complete` both `require('@cloudbase/node-sdk')` — keep it declared

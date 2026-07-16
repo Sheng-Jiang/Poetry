@@ -114,10 +114,14 @@ npm run build:weapp   # Produces production optimized build in dist/
 4. Set AppID to `touristappid` (or your real AppID).
 5. **Under a tourist AppID, open 详情 (Details) → 本地设置 (Local Settings) and check
    "不校验合法域名、web-view（业务域名）、TLS 版本以及 HTTPS 证书"** — a tourist AppID has
-   no console access to whitelist TokenHub's/CloudBase's domains, so without this every
+   no console access to whitelist CloudBase's domains, so without this every
    cloud call fails opaquely (`CloudBase 初始化失败` with no detail, or a blanket auth
-   failure). Real devices need a real AppID with those domains registered under
-   请求合法域名 instead — this toggle only affects the local simulator.
+   failure). Real devices need a real AppID with the CloudBase endpoints registered in
+   the MP console (开发管理 → 开发设置 → 服务器域名): 请求合法域名
+   `https://<envId>.<region>.tcb-api.tencentcloudapi.com`, socket 合法域名
+   `wss://tcb-ws.tencentcloudapi.com`. TokenHub is only called server-side by the cloud
+   functions — its domain does not belong in the client whitelist. This DevTools toggle
+   only affects the local simulator.
 6. Open the console, verify Taro launches cleanly. 诗人大比拼 is the app's only page — it
    loads directly, no navigation needed.
 
