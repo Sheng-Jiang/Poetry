@@ -15,7 +15,10 @@ exports.main = async (event) => {
   const topKRaw = Number(event.topK);
   const topK = Number.isFinite(topKRaw) ? Math.min(Math.max(1, topKRaw), 10) : 5;
 
-  const envId = process.env.TCB_ENV || process.env.CBR_ENV_ID;
+  // SCF 运行时并不注入 TCB_ENV，真正可用的是 SCF_NAMESPACE（值即 env id）——
+  // 与 rag-retrieve 保持一致。此前误用不存在的 CBR_ENV_ID，导致 envId 恒为
+  // undefined，函数每次都从下面的配置检查处静默返空，小程序端 RAG 从未生效。
+  const envId = process.env.TCB_ENV || process.env.SCF_NAMESPACE;
   const apiKey = process.env.KB_API_KEY;
   const kbName = process.env.KB_NAME;
 
@@ -37,7 +40,13 @@ exports.main = async (event) => {
           collectionView: kbName,
           search: {
             content: text.slice(0, 500),
-            limit: topK * 3, // Request more to allow post-filtering by author
+            // 知识库检索 API 不支持按元数据过滤（作者只存在于 chunk 正文的 ## 标题里），
+            // 无法像 web 端 /api/retrieve 那样先按作者过滤再做向量检索，只能全局召回后再过滤。
+            // 因此指定作者时必须放大召回量：语料约 600 篇、上百位作者，实测 limit=30 时
+            // 苏轼/李清照/白居易的召回全部为空——某位作者的作品几乎不可能落进全局 top-30。
+            // 100 是接口硬上限（超出会返回 HTTP 200 + code=FAILED_OPERATION，
+            // "limit value must between 1 and 100"），不能再大。
+            limit: author ? 100 : topK * 3,
           },
         }),
         signal: AbortSignal.timeout(10000),

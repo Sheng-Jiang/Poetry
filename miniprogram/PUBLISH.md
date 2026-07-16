@@ -47,12 +47,23 @@ Console → 设置 → 基本设置:
 Console → 开发管理 → 开发设置 → 服务器域名. The client only talks to CloudBase (LLM
 calls happen server-side in the cloud functions — TokenHub's domain does **not** go here):
 
-- [ ] **request合法域名**:
-  `https://poetry-d1gtn4dqt7cf6c57b.ap-shanghai.tcb-api.tencentcloudapi.com`
+- [ ] **request合法域名** — BOTH are required, the SDK uses two different hosts:
+  - `https://poetry-d1gtn4dqt7cf6c57b.api.tcloudbasegateway.com` — **鉴权 (`/auth/v1/signin`)**.
+    Missing this is what made `signInWithPassword` fail with the useless
+    `[CloudBase Auth] 操作失败 / category=UNKNOWN`; the real error was only visible by patching
+    `wx.request`: `{"errMsg":"request:fail url not in domain list"}`.
+  - `https://poetry-d1gtn4dqt7cf6c57b.ap-shanghai.tcb-api.tencentcloudapi.com` — the other APIs.
 - [ ] **socket合法域名**: `wss://tcb-ws.tencentcloudapi.com`
 
 Notes: changes take effect immediately (no re-review needed, even after release), but the
-number of modifications per month is limited — batch your edits.
+number of modifications per month is limited — batch your edits. After editing, hit
+「刷新域名信息」 in DevTools.
+
+> **Do NOT verify these hosts by grepping the built bundle.** Both `tcloudbasegateway.com` and
+> `tcb-api.tencentcloudapi.com` are string constants inside `@cloudbase/js-sdk`, so a grep
+> "confirms" whichever you happen to search for — that is exactly how the wrong host got
+> recorded here and cost days of debugging. The only trustworthy check is the runtime URL:
+> patch `wx.request` and log what it's actually called with.
 
 ## Step 4 — 用户隐私保护指引 (privacy declaration)
 

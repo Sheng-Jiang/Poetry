@@ -36,6 +36,16 @@ const TCB_PASSWORD = 'z!z3dwUwT-a4A6L';
 type App = ReturnType<typeof cloudbase.init>;
 let appPromise: Promise<App> | null = null;
 
+// 网络层失败（如域名未加白）抛出的是普通对象而非 Error，String() 会得到
+// "[object Object]" 而丢掉 errMsg，故统一走 JSON 序列化并对循环引用兜底。
+function safeJson(value: unknown): string {
+  try {
+    return JSON.stringify(value, Object.getOwnPropertyNames(Object(value)));
+  } catch {
+    return String(value);
+  }
+}
+
 function getApp(): Promise<App> {
   if (!appPromise) {
     appPromise = (async () => {
@@ -50,20 +60,29 @@ function getApp(): Promise<App> {
         username: TCB_USER,
         password: TCB_PASSWORD,
       });
-      // CloudBase 的 AuthError 通常 message 为空，真正的诊断信息在 helpMessage/category/code 里
+      // CloudBase 的 AuthError message 通常为空，而 helpMessage 在无法归类时会退化成
+      // 一段与具体故障无关的通用兜底文案（SDK 里 switch 的 default 分支）。若按
+      // message || helpMessage 的优先级取值，就会永远拿到那段通用文案，把真正能定位
+      // 问题的 category/code 挤掉——故这里把各字段全部拼出，并附原始对象兜底。
       if (error) {
-        const detail =
-          (error as { message?: string; helpMessage?: string; category?: string; code?: string }).message ||
-          (error as { helpMessage?: string }).helpMessage ||
-          (error as { category?: string; code?: string }).category ||
-          (error as { code?: string }).code ||
-          String(error);
+        const e = error as Record<string, unknown>;
+        const detail = [
+          e.category && `category=${String(e.category)}`,
+          e.code && `code=${String(e.code)}`,
+          e.error && `error=${String(e.error)}`,
+          e.error_description && `desc=${String(e.error_description)}`,
+          e.message && `message=${String(e.message)}`,
+          `raw=${safeJson(error)}`,
+        ]
+          .filter(Boolean)
+          .join(' | ');
         throw new Error(detail);
       }
       return app;
     })().catch((err: unknown) => {
       appPromise = null;
-      const detail = err instanceof Error ? err.message : String(err);
+      const detail = err instanceof Error ? err.message : safeJson(err);
+      console.error('[CloudBase init] 原始错误对象:', err);
       throw new Error(`CloudBase 初始化失败: ${detail}`);
     });
   }

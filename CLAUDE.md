@@ -197,15 +197,45 @@ Full setup/deploy steps: `miniprogram/SETUP.md`; publish/release checklist
   uses the client JS SDK instead), and WeChat's request-domain whitelist can never be configured
   without a real account — locally, toggle DevTools' 详情 → 本地设置 →
   "不校验合法域名…" or every CloudBase call 404s/hangs opaquely. A real AppID + registering
-  the CloudBase endpoints in the MP console is required before this reaches real devices:
-  请求合法域名 `https://<envId>.<region>.tcb-api.tencentcloudapi.com`, socket 合法域名
+  the CloudBase endpoints in the MP console is required before this reaches real devices.
+  请求合法域名 needs **TWO** hosts — the SDK does not use one:
+  `https://<envId>.api.tcloudbasegateway.com` (**鉴权 `/auth/v1/signin`**) and
+  `https://<envId>.<region>.tcb-api.tencentcloudapi.com` (other APIs); socket 合法域名
   `wss://tcb-ws.tencentcloudapi.com`. (TokenHub is only called server-side by the cloud
   functions — its domain does **not** belong in the client whitelist.)
+  Missing the `tcloudbasegateway` host makes `signInWithPassword` fail as
+  `[CloudBase Auth] 操作失败` / `category=UNKNOWN` — a generic SDK catch-all that names the
+  wrong culprit (it hardcodes "检查认证配置"), while the real cause
+  (`{"errMsg":"request:fail url not in domain list"}`) is visible **only** by patching
+  `wx.request`. **Never confirm these hosts by grepping the bundle** — both strings live in the
+  SDK, so a grep confirms whichever you searched for; read the runtime URL instead. Note the
+  SDK also mints a client-side 32-hex `requestId` on blocked requests, so a `requestId` does
+  **not** prove the request ever reached a server.
 - Cloud functions (`cloudbase/functions/battle-generate|complete|retrieve|log/`) declared in
   `cloudbaserc.json`, deployed the same way as flavor 5: `tcb fn deploy <name> -e $ENV --force`.
   `battle-generate`/`battle-complete` both `require('@cloudbase/node-sdk')` — keep it declared
   in their `package.json` `dependencies`, not just installed locally; a missing declaration
   passes local checks but throws `Cannot find module` on every cold start once deployed.
+- **Two Firestore-equivalent collections must exist** in the env or the functions fail/degrade
+  *silently*: `battle_poems` (HITL log — a missing collection makes every `battle-log` call
+  return `Db or Table not exist`, and the client ignores it) and `battle_rate_limits`
+  (`checkBudget()` in `battle-generate` is deliberately **fail-open** — every catch path
+  returns `true`, so a missing collection disables the 150/day budget entirely and nothing is
+  logged). Creation commands are in `miniprogram/SETUP.md` §2; both were missing until
+  2026-07-17.
+- **`battle-retrieve` env id:** use `process.env.TCB_ENV || process.env.SCF_NAMESPACE` — the
+  SCF runtime does **not** inject `TCB_ENV`; `SCF_NAMESPACE` is the env id. (It previously read
+  a non-existent `CBR_ENV_ID`, so `envId` was always undefined and the function silently
+  returned `{results:[]}` on every call — mini-program RAG never worked at all until 2026-07-17.)
+- **RAG author filtering is post-hoc here, unlike the web flavor.** Web's `/api/retrieve`
+  pre-filters (`where('author','==',…)` + `findNearest`), so it always returns that author's
+  nearest lines. The CloudBase 知识库 search API has **no metadata filter** (author lives only
+  in the chunk's `## 标题 · 作者（朝代）` heading text), so `battle-retrieve` must recall
+  globally and filter afterwards — which means **recall size is load-bearing**: at `limit=30`
+  all of 苏轼/李清照/白居易 returned empty. It now uses `limit: 100` when an author is given,
+  which is the API's **hard cap** (larger returns HTTP 200 + `code=FAILED_OPERATION`,
+  "limit value must between 1 and 100"). Still a heuristic over a ~600-chunk corpus — if a
+  poet starts coming back empty, this is why.
 
 ## Conventions & gotchas
 
