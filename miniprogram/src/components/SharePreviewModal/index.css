@@ -45,6 +45,7 @@
 }
 
 .share-preview-save,
+.share-preview-card,
 .share-preview-close {
   flex: 1;
   text-align: center;
@@ -57,6 +58,19 @@
   background: #d4b170;
   color: #0b0d10;
   font-weight: 600;
+}
+
+/* Button 自带底色、行高、外边距与 ::after 描边，需逐项重置才能与相邻的 View 按钮对齐 */
+.share-preview-card {
+  background: transparent;
+  border: 1px solid #d4b170;
+  color: #d4b170;
+  line-height: 1.4;
+  margin: 0;
+}
+
+.share-preview-card::after {
+  border: none;
 }
 
 .share-preview-close {
