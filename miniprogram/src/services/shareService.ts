@@ -43,18 +43,25 @@ export function copyPoemToClipboard(poetName: string, poem: string, prompt: stri
 export function getWeChatShareConfig(
   poetName?: string,
   poem?: string,
-  prompt?: string
-): { title: string; path: string } {
+  prompt?: string,
+  imageUrl?: string
+): { title: string; path: string; imageUrl?: string } {
+  // imageUrl 省略时微信会用页面截图作卡片图；传入已生成的海报会好看得多。
+  // 微信按 5:4 裁切，海报是竖长图，只会露出顶部——可接受，顶部正是标题区。
+  const image = imageUrl ? { imageUrl } : {};
+
   if (poetName && poem && prompt) {
     const snippet = poem.split('\n')[0] || '';
     return {
       title: `「${poetName}」为我的意境吟得一首佳作：“${snippet}”`,
       path: `/pages/index/index?prompt=${encodeURIComponent(prompt)}&poet=${encodeURIComponent(poetName)}`,
+      ...image,
     };
   }
 
   return {
     title: '声律华章 · 诗人大比拼',
     path: '/pages/index/index',
+    ...image,
   };
 }

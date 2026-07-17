@@ -151,9 +151,15 @@ export default function Index() {
     const finishedPoet = Object.values(cards).find((c) => c.status === 'done')
     if (finishedPoet) {
       const poetConfig = POETS.find((p) => p.id === finishedPoet.poetId)
-      return getWeChatShareConfig(poetConfig?.name, finishedPoet.poem, inputText)
+      // 海报已生成时用它作卡片图，否则微信退回页面截图
+      return getWeChatShareConfig(
+        poetConfig?.name,
+        finishedPoet.poem,
+        inputText,
+        shareAllImage ?? undefined
+      )
     }
-    return getWeChatShareConfig()
+    return getWeChatShareConfig(undefined, undefined, undefined, shareAllImage ?? undefined)
   })
 
   const handleShareClick = (poetId: string) => {

@@ -1,8 +1,8 @@
 {
   "miniprogramRoot": "dist/",
-  "projectname": "miniprogram",
-  "description": "声律华章小程序",
-  "appid": "wx1e78ef21a3c5b172",
+  "projectname": "为你赋诗一首",
+  "description": "为你赋诗一首 — 诗人大比拼小程序",
+  "appid": "wx07f6812199ba3045",
   "setting": {
     "urlCheck": true,
     "es6": false,
