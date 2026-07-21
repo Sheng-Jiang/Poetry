@@ -9,6 +9,39 @@ const tcb = require('@cloudbase/node-sdk');
 const app = tcb.init({ env: tcb.SYMBOL_CURRENT_ENV });
 const db = app.database();
 
+const MAX_BATTLES = 30;
+
+/**
+ * 按 openId 保留最近 30 场对局（每场最多 4 条诗人记录）。best-effort：失败只记日志，
+ * 不影响本次日志写入本身是否成功（与 battle-generate 的 checkBudget 一样是 fail-open）。
+ * 不用 orderBy——CloudBase 数据库对 where+orderBy 的复合查询是否要求建索引未经验证，
+ * 200 条以内的数组在内存里按 createdAt 排序足够便宜，直接绕开这个不确定性。
+ */
+async function trimOldBattles(openId) {
+  try {
+    const { data } = await db.collection('battle_poems').where({ openId }).limit(200).get();
+    data.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+    const seen = new Set();
+    const battleIdsInOrder = [];
+    for (const doc of data) {
+      if (doc.battleId && !seen.has(doc.battleId)) {
+        seen.add(doc.battleId);
+        battleIdsInOrder.push(doc.battleId);
+      }
+    }
+
+    if (battleIdsInOrder.length <= MAX_BATTLES) return;
+
+    const staleBattleIds = battleIdsInOrder.slice(MAX_BATTLES);
+    for (const battleId of staleBattleIds) {
+      await db.collection('battle_poems').where({ openId, battleId }).remove();
+    }
+  } catch (err) {
+    console.error('battle_poems 历史记录清理失败:', err);
+  }
+}
+
 exports.main = async (event, context) => {
   const clientId = typeof event.clientId === 'string' ? event.clientId.slice(0, 128) : '';
   const openId = clientId || (context && context.OPENID) || 'anonymous';
@@ -23,6 +56,7 @@ exports.main = async (event, context) => {
     totalRounds,
     isFullyValid,
     poet,
+    battleId,
   } = event;
 
   try {
@@ -38,8 +72,10 @@ exports.main = async (event, context) => {
       totalRounds: typeof totalRounds === 'number' ? totalRounds : 0,
       isFullyValid: isFullyValid === true,
       poet: typeof poet === 'string' ? poet.slice(0, 64) : '',
+      battleId: typeof battleId === 'string' ? battleId.slice(0, 128) : '',
       createdAt: new Date(),
     });
+    await trimOldBattles(openId);
     return { ok: true };
   } catch (err) {
     console.error('HITL logging failed for battle:', err);
