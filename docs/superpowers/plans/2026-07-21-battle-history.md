@@ -107,13 +107,18 @@ const MAX_BATTLES = 30;
 /**
  * 按 openId 保留最近 30 场对局（每场最多 4 条诗人记录）。best-effort：失败只记日志，
  * 不影响本次日志写入本身是否成功（与 battle-generate 的 checkBudget 一样是 fail-open）。
- * 不用 orderBy——CloudBase 数据库对 where+orderBy 的复合查询是否要求建索引未经验证，
- * 200 条以内的数组在内存里按 createdAt 排序足够便宜，直接绕开这个不确定性。
+ * 排序交给数据库端的 orderBy——若因缺少复合索引而抛错，外层 try/catch 已经把它当作
+ * no-op 兜底，与本函数其余部分的失败处理方式一致，所以索引需求只是"优雅降级"而非
+ * 正确性风险；反之若在 limit 之前不排序，超过 200 条记录的账号可能拿到的根本不是
+ * 最近 200 条，导致 30 场保留上限对老账号静默失效。
  */
 async function trimOldBattles(openId) {
   try {
-    const { data } = await db.collection('battle_poems').where({ openId }).limit(200).get();
-    data.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    const { data } = await db.collection('battle_poems')
+      .where({ openId })
+      .orderBy('createdAt', 'desc')
+      .limit(200)
+      .get();
 
     const seen = new Set();
     const battleIdsInOrder = [];
@@ -231,10 +236,14 @@ const app = tcb.init({ env: tcb.SYMBOL_CURRENT_ENV });
 const db = app.database();
 
 async function fetchOpenIdDocs(openId) {
-  // 不用 orderBy，理由同 battle-log 的 trimOldBattles：绕开复合查询是否需要索引的不确定性，
-  // 200 条以内在内存排序足够便宜。
-  const { data } = await db.collection('battle_poems').where({ openId }).limit(200).get();
-  data.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  // 排序交给数据库端的 orderBy，理由同 battle-log 的 trimOldBattles：limit 之前若不排序，
+  // 超过 200 条记录的账号可能拿到的根本不是最近 200 条；orderBy 若因缺索引而抛错，
+  // 调用方的 try/catch 已经把它当 no-op 兜底，是安全的降级路径。
+  const { data } = await db.collection('battle_poems')
+    .where({ openId })
+    .orderBy('createdAt', 'desc')
+    .limit(200)
+    .get();
   return data;
 }
 
