@@ -9,3 +9,4 @@ Task 7: complete (commit f516154, developer setup guide + env documentation)
 Task 8: complete (commit 36911fc, end-to-end verification + superpowers specs tracking)
 
 # Plan: 2026-07-21-battle-history (base: main, worktree: worktree-battle-history)
+Task 1: complete (commits 8fbff19..b1aaf7c, battle-log battleId + 30-battle cap trim; orderBy fix applied after review)
