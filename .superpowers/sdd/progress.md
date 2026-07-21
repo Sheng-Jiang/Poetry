@@ -12,3 +12,4 @@ Task 8: complete (commit 36911fc, end-to-end verification + superpowers specs tr
 Task 1: complete (commits 8fbff19..b1aaf7c, battle-log battleId + 30-battle cap trim; orderBy fix applied after review)
 Task 2: complete (commit 4ebf7ec, battle-history cloud function list/detail/delete + cloudbaserc.json)
 Task 3: complete (commit 72b7112, generateBattleId + thread battleId through runPoetGeneration/logPoetGeneration)
+Task 4: complete (commit 267a20c, fetchHistoryList/fetchHistoryDetail/deleteHistoryBattle client functions)
