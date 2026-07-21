@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { View, Text, Textarea, Picker, Button, Canvas } from '@tarojs/components'
-import Taro, { useShareAppMessage } from '@tarojs/taro'
+import Taro, { useShareAppMessage, useShareTimeline } from '@tarojs/taro'
 import { FORM_LABELS } from '@poetry/core'
 import type { PoemForm } from '@poetry/core'
 import { POETS, assignModels } from '../../services/poets'
 import { runPoetGeneration } from '../../services/battleService'
 import type { PoetState } from '../../services/battleService'
 import type { ModelId } from '../../services/poets'
-import { copyPoemToClipboard, getWeChatShareConfig } from '../../services/shareService'
+import { copyPoemToClipboard, getWeChatShareConfig, getWeChatTimelineConfig } from '../../services/shareService'
 import { renderBattleShareCard } from '../../services/shareImage'
 import BattleCard from '../../components/BattleCard'
 import SharePreviewModal from '../../components/SharePreviewModal'
@@ -160,6 +160,20 @@ export default function Index() {
       )
     }
     return getWeChatShareConfig(undefined, undefined, undefined, shareAllImage ?? undefined)
+  })
+
+  useShareTimeline(() => {
+    const finishedPoet = Object.values(cards).find((c) => c.status === 'done')
+    if (finishedPoet) {
+      const poetConfig = POETS.find((p) => p.id === finishedPoet.poetId)
+      return getWeChatTimelineConfig(
+        poetConfig?.name,
+        finishedPoet.poem,
+        inputText,
+        shareAllImage ?? undefined
+      )
+    }
+    return getWeChatTimelineConfig(undefined, undefined, undefined, shareAllImage ?? undefined)
   })
 
   const handleShareClick = (poetId: string) => {

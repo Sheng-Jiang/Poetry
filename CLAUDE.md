@@ -227,6 +227,21 @@ Full setup/deploy steps: `miniprogram/SETUP.md`; publish/release checklist
   SCF runtime does **not** inject `TCB_ENV`; `SCF_NAMESPACE` is the env id. (It previously read
   a non-existent `CBR_ENV_ID`, so `envId` was always undefined and the function silently
   returned `{results:[]}` on every call — mini-program RAG never worked at all until 2026-07-17.)
+- **`useShareAppMessage`/`useShareTimeline` need their config flags set explicitly.** Taro's
+  auto-injection of `enableShareAppMessage`/`enableShareTimeline` into the page config from
+  hook usage (`@tarojs/plugin-framework-react`'s `addConfig`/`modifyConfig`) is only wired
+  into the webpack5 runner — it has no caller anywhere in `@tarojs/vite-runner`, which this
+  project uses. Without the flags, WeChat's "⋯" menu shows 转发/分享 as permanently greyed
+  out ("当前页面未设置分享") even though the `useShareAppMessage`/`useShareTimeline` hooks
+  are correctly registered and compile into the bundle. Fix: set both explicitly in
+  `pages/index/index.config.ts` via `definePageConfig({ enableShareAppMessage: true,
+  enableShareTimeline: true })` — confirm by grepping the built
+  `dist/pages/index/index.js` for `enableShareAppMessage=!0`/`enableShareTimeline=!0`
+  (the compiled page.json omits these keys by design — Taro treats them as "unofficial"
+  configs injected as component static properties instead, so checking `index.json` proves
+  nothing). Found 2026-07-21 when a published build showed forwarding disabled on a real
+  device — republishing alone would **not** have fixed it, since the flag was never being
+  set by any build regardless of what was deployed.
 - **RAG author filtering is post-hoc here, unlike the web flavor.** Web's `/api/retrieve`
   pre-filters (`where('author','==',…)` + `findNearest`), so it always returns that author's
   nearest lines. The CloudBase 知识库 search API has **no metadata filter** (author lives only

@@ -65,3 +65,32 @@ export function getWeChatShareConfig(
     ...image,
   };
 }
+
+/**
+ * Returns custom share configuration for WeChat Moments (朋友圈).
+ * Unlike chat forwarding, Moments shares carry a `query` (no leading-slash `path`) and
+ * WeChat displays the image at a 1:1 ratio.
+ */
+export function getWeChatTimelineConfig(
+  poetName?: string,
+  poem?: string,
+  prompt?: string,
+  imageUrl?: string
+): { title: string; query: string; imageUrl?: string } {
+  const image = imageUrl ? { imageUrl } : {};
+
+  if (poetName && poem && prompt) {
+    const snippet = poem.split('\n')[0] || '';
+    return {
+      title: `「${poetName}」为我的意境吟得一首佳作：“${snippet}”`,
+      query: `prompt=${encodeURIComponent(prompt)}&poet=${encodeURIComponent(poetName)}`,
+      ...image,
+    };
+  }
+
+  return {
+    title: '声律华章 · 诗人大比拼',
+    query: '',
+    ...image,
+  };
+}
