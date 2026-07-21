@@ -14,3 +14,4 @@ Task 2: complete (commit 4ebf7ec, battle-history cloud function list/detail/dele
 Task 3: complete (commit 72b7112, generateBattleId + thread battleId through runPoetGeneration/logPoetGeneration)
 Task 4: complete (commit 267a20c, fetchHistoryList/fetchHistoryDetail/deleteHistoryBattle client functions)
 Task 5: complete (commit 5eed50b, HistoryCard component + history list page + app.config.ts routes)
+Task 6: complete (commit 0055574, HistoryPoemCard + history detail page view/reshare/delete; minor: no useShareAppMessage on this page, matches plan, deferred)
