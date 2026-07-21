@@ -210,6 +210,9 @@ export default function Index() {
   return (
     <View className='battle-container'>
       <View className='battle-intro'>
+        <View className='history-entry' onTap={() => Taro.navigateTo({ url: '/pages/history/index' })}>
+          <Text className='history-entry-text'>我的诗 ›</Text>
+        </View>
         <Text className='battle-title'>诗人大比拼</Text>
         <Text className='battle-subtitle'>
           拟景绘意，群贤共竞。输入意境或画面，四位历史大诗人将齐聚一堂，在后台由 混元、通义、DeepSeek、智谱 各自驱策进行同场竞技与声律校正。
