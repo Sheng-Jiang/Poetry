@@ -251,6 +251,16 @@ Full setup/deploy steps: `miniprogram/SETUP.md`; publish/release checklist
   which is the API's **hard cap** (larger returns HTTP 200 + `code=FAILED_OPERATION`,
   "limit value must between 1 and 100"). Still a heuristic over a ~600-chunk corpus — if a
   poet starts coming back empty, this is why.
+- **Battle history ("我的诗")** is scoped by the same client-generated `clientId` as everything
+  else in this flavor — no real per-user auth. A client-generated `battleId` (fresh per battle
+  submission, `battleService.ts`'s `generateBattleId()`) threads through all 4 poets' `battle-log`
+  calls so `cloudbase/functions/battle-history` can group them back into one battle for the
+  list/detail pages. `battle-log` also caps each `clientId` at its most recent 30 battles,
+  trimming the oldest on every write (`trimOldBattles`, fail-open like `checkBudget`). Both
+  `trimOldBattles` and `battle-history`'s list query order via `.orderBy('createdAt', 'desc')`
+  before `.limit(200)` — deliberately, since limiting before sorting risks silently sampling the
+  wrong 200 docs for an account with more history than that. Records logged before this feature
+  shipped have no `battleId` and are simply invisible to history — no backfill was done.
 
 ## Conventions & gotchas
 
