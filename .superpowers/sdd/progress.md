@@ -13,3 +13,4 @@ Task 1: complete (commits 8fbff19..b1aaf7c, battle-log battleId + 30-battle cap 
 Task 2: complete (commit 4ebf7ec, battle-history cloud function list/detail/delete + cloudbaserc.json)
 Task 3: complete (commit 72b7112, generateBattleId + thread battleId through runPoetGeneration/logPoetGeneration)
 Task 4: complete (commit 267a20c, fetchHistoryList/fetchHistoryDetail/deleteHistoryBattle client functions)
+Task 5: complete (commit 5eed50b, HistoryCard component + history list page + app.config.ts routes)
