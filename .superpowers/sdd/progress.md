@@ -7,3 +7,5 @@ Task 5: complete (commit f5937e4, poets battle page UI and BattleCard components
 Task 6: complete (commit 05b9aaf, WeChat chat forwarding + Moment clipboard sharing)
 Task 7: complete (commit f516154, developer setup guide + env documentation)
 Task 8: complete (commit 36911fc, end-to-end verification + superpowers specs tracking)
+
+# Plan: 2026-07-21-battle-history (base: main, worktree: worktree-battle-history)
