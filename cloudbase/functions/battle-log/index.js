@@ -14,13 +14,17 @@ const MAX_BATTLES = 30;
 /**
  * 按 openId 保留最近 30 场对局（每场最多 4 条诗人记录）。best-effort：失败只记日志，
  * 不影响本次日志写入本身是否成功（与 battle-generate 的 checkBudget 一样是 fail-open）。
- * 不用 orderBy——CloudBase 数据库对 where+orderBy 的复合查询是否要求建索引未经验证，
- * 200 条以内的数组在内存里按 createdAt 排序足够便宜，直接绕开这个不确定性。
+ * 使用 .orderBy('createdAt', 'desc') 在服务端排序，确保即使用户有超过 200 条记录也能准确找到最近的。
+ * 若 orderBy 因缺少复合索引而报错，surrounding try/catch 会降级为 no-op，与函数其他错误处理一致——
+ * 索引要求是安全的失败模式，不影响数据正确性。
  */
 async function trimOldBattles(openId) {
   try {
-    const { data } = await db.collection('battle_poems').where({ openId }).limit(200).get();
-    data.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    const { data } = await db.collection('battle_poems')
+      .where({ openId })
+      .orderBy('createdAt', 'desc')
+      .limit(200)
+      .get();
 
     const seen = new Set();
     const battleIdsInOrder = [];
