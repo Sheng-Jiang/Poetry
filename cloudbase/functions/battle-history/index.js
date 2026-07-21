@@ -11,8 +11,10 @@ const db = app.database();
 
 async function fetchOpenIdDocs(openId) {
   // 排序交给数据库端的 orderBy，理由同 battle-log 的 trimOldBattles：limit 之前若不排序，
-  // 超过 200 条记录的账号可能拿到的根本不是最近 200 条；orderBy 若因缺索引而抛错，
-  // 调用方的 try/catch 已经把它当 no-op 兜底，是安全的降级路径。
+  // 超过 200 条记录的账号可能拿到的根本不是最近 200 条。注意此处的降级路径与
+  // trimOldBattles 不同：trimOldBattles 是尽力而为的清理，失败即静默跳过；这里的
+  // orderBy 若因缺索引而抛错，会被调用方（listBattles/battleDetail）的 try/catch
+  // 捕获并返回 { error }，前端会展示"获取历史失败"及重试按钮，而不是静默无操作。
   const { data } = await db.collection('battle_poems')
     .where({ openId })
     .orderBy('createdAt', 'desc')
