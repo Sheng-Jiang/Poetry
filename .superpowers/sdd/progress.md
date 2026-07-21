@@ -15,3 +15,4 @@ Task 3: complete (commit 72b7112, generateBattleId + thread battleId through run
 Task 4: complete (commit 267a20c, fetchHistoryList/fetchHistoryDetail/deleteHistoryBattle client functions)
 Task 5: complete (commit 5eed50b, HistoryCard component + history list page + app.config.ts routes)
 Task 6: complete (commit 0055574, HistoryPoemCard + history detail page view/reshare/delete; minor: no useShareAppMessage on this page, matches plan, deferred)
+Task 7: complete (commit b65e6c1, "我的诗" entry button on main page; minor: .history-entry's align-self:flex-end has no effect since .battle-intro isn't flex, cosmetic only, deferred to final review)
