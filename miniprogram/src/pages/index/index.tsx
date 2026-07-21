@@ -4,7 +4,7 @@ import Taro, { useShareAppMessage, useShareTimeline } from '@tarojs/taro'
 import { FORM_LABELS } from '@poetry/core'
 import type { PoemForm } from '@poetry/core'
 import { POETS, assignModels } from '../../services/poets'
-import { runPoetGeneration } from '../../services/battleService'
+import { generateBattleId, runPoetGeneration } from '../../services/battleService'
 import type { PoetState } from '../../services/battleService'
 import type { ModelId } from '../../services/poets'
 import { copyPoemToClipboard, getWeChatShareConfig, getWeChatTimelineConfig } from '../../services/shareService'
@@ -46,6 +46,7 @@ export default function Index() {
 
     setIsFighting(true)
     const modelAssignments = assignModels()
+    const battleId = generateBattleId()
 
     // Reset card states
     const newStates: Record<string, CardState> = {}
@@ -69,6 +70,7 @@ export default function Index() {
             poetId,
             modelAssignments[poetId],
             selectedForm,
+            battleId,
             (progress: PoetState) => {
               setCards((prev) => ({
                 ...prev,

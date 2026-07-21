@@ -102,6 +102,11 @@ function clientId(): string {
   return id;
 }
 
+/** 每次开始一场比拼时生成一个新 ID，用于把同一场对局里 4 位诗人的 battle_poems 记录关联起来。 */
+export function generateBattleId(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
 // 云函数崩溃/未部署/冷启动失败时 res.result 可能整体缺失（而非 { error } 结构化返回），
 // 此时改用 SDK 顶层的 errMsg/requestId 兜底，避免解构 undefined 崩溃且不可诊断。
 function resultOf<T>(res: { result?: T; errMsg?: string; requestId?: string }, fnName: string): T {
@@ -161,7 +166,8 @@ async function logPoetGeneration(
   fullMarkdown: string,
   iterations: any[],
   totalRounds: number,
-  isFullyValid: boolean
+  isFullyValid: boolean,
+  battleId: string
 ): Promise<void> {
   try {
     const app = await getApp();
@@ -179,6 +185,7 @@ async function logPoetGeneration(
         isFullyValid,
         poet: poetName,
         clientId: clientId(),
+        battleId,
       }
     });
   } catch (err) {
@@ -194,6 +201,7 @@ export async function runPoetGeneration(
   poetId: PoetConfig['id'],
   model: ModelId,
   form: PoemForm,
+  battleId: string,
   onProgress: (state: PoetState) => void
 ): Promise<PoetResult> {
   const poet = POETS.find((p) => p.id === poetId)!;
@@ -296,7 +304,7 @@ export async function runPoetGeneration(
       errors: [],
       rounds: 1,
     });
-    void logPoetGeneration(inputText, poet.name, model, form, currentPoem, latestMarkdown, iterations, 1, true);
+    void logPoetGeneration(inputText, poet.name, model, form, currentPoem, latestMarkdown, iterations, 1, true, battleId);
     return {
       finalPoem: currentPoem,
       fullMarkdown: latestMarkdown,
@@ -380,7 +388,7 @@ export async function runPoetGeneration(
         errors: [],
         rounds: round,
       });
-      void logPoetGeneration(inputText, poet.name, model, form, currentPoem, latestMarkdown, iterations, round, true);
+      void logPoetGeneration(inputText, poet.name, model, form, currentPoem, latestMarkdown, iterations, round, true, battleId);
       return {
         finalPoem: currentPoem,
         fullMarkdown: latestMarkdown,
@@ -416,7 +424,8 @@ export async function runPoetGeneration(
     latestMarkdown,
     iterations,
     iterations.length,
-    false
+    false,
+    battleId
   );
 
   return {
