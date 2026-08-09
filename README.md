@@ -17,6 +17,11 @@ Two deployment flavors of the same SPA, plus a WeChat mini-program:
 The two web flavors exist to compare 混元 vs Gemini on 格律 quality, using the engine's
 error counts as the objective metric (protocol in `DEPLOY-CLOUDBASE.md`).
 
+The two RAG stores share an upstream corpus but are **separate, non-interchangeable
+pipelines** in two disconnected clouds — the mini-program cannot reach Firestore, and the
+知识库 is its only retrieval source. Every persisted data asset (corpora, HITL logs, quota
+counters, credentials), who reads it, and what is safe to delete: **`DATA-INVENTORY.md`**.
+
 ## The intelligent input flow
 
 There is a single smart input box. It reads what you type and steers you:
