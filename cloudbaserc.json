@@ -1,7 +1,7 @@
 {
   "version": "2.0",
   "envId": "poetry-d1gtn4dqt7cf6c57b",
-  "functionRoot": "cloudbase/functions",
+  "functionRoot": "code/miniprogram-api/functions",
   "functions": [
     {
       "name": "hitl-log",

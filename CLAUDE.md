@@ -13,15 +13,29 @@ generation is logged for the HITL data flywheel. UI strings, comments, and docs 
 ## Repo layout
 
 ```
-src/          Web SPA (Firebase + CloudBase flavors share this)
-functions/    Firebase backend — the /api/* proxy
-miniprogram/  WeChat Mini Program (Taro) — 诗人大比拼
-cloudbase/    Tencent CloudBase backend — battle-* and rag-retrieve functions
-packages/     @poetry/core — the rhythm engine, shared by all three flavors
-docs/         all documentation — start at docs/README.md
-archive/      superseded material, kept for history only — do not act on it
-assets/       marketing artifacts for the published mini program
+code/
+  web/src/          Web SPA source (Firebase + CloudBase flavors share it)
+  web-api/          Firebase backend — the /api/* proxy
+  miniprogram/      WeChat Mini Program (Taro) — 诗人大比拼
+  miniprogram-api/  Tencent CloudBase backend — battle-* and rag-retrieve
+packages/core/      @poetry/core — the rhythm engine, shared by all three flavors
+docs/               all documentation — start at docs/README.md
+archive/            superseded material, kept for history only — do not act on it
+assets/             marketing artifacts for the published mini program
 ```
+
+Two deliberate exceptions to the `code/` grouping, both load-bearing:
+
+- **`index.html`, `vite.config.ts` and `dist/` stay at the repo root.** Vite's
+  root never moved, which is what keeps `firebase.json`'s `hosting.public`
+  pointing at a plain top-level `dist/` and avoids any `outDir` redirection.
+- **`packages/` stays at the root.** It is the conventional monorepo location,
+  and nothing resolves `@poetry/core` through `node_modules` anyway — every
+  consumer uses an explicit alias (Vite `resolve.alias`, tsconfig `paths`, Taro
+  alias), so the workspace symlink is vestigial. Verified 2026-08-10 by deleting
+  it and rebuilding successfully. Leaving it in place is why this reorg needed
+  no `npm install` and no change to `workspaces`, the test script, the Vite
+  alias, tsconfig `paths`, or the PostToolUse hook.
 
 Docs live under `docs/` (index: `docs/README.md`). Two things to know:
 `docs/design/` and `docs/plans/` are **historical records** — paths inside them
@@ -87,7 +101,7 @@ per-character analysis. Key behaviors to understand before editing:
   (错误/大忌/不符/落韵/失对/失粘). Warnings alone do not invalidate. If you add a new error
   message, make its severity match these keywords intentionally.
 
-### 2. The agentic AI loop (`src/services/`)
+### 2. The agentic AI loop (`code/web/src/services/`)
 Converts prose → compliant poem by closing the loop with the local engine (this is "Option 1"
 chosen from `Architecture Debate.md`):
 - `geminiService.ts` — thin `@google/genai` wrapper (model `gemini-2.5-flash`). Builds the
@@ -100,7 +114,7 @@ chosen from `Architecture Debate.md`):
 - The contract between LLM and code is the markdown section `### 格律诗作`: prompts must emit
   it and `extractPoem()` (in `poemParser.ts`) parses it. Changing one requires changing both.
 
-### 3. The intent-driven UI (`src/components/`)
+### 3. The intent-driven UI (`code/web/src/components/`)
 The app is a single vertical flow centered on one smart input box.
 - `intentDetector.ts` (in `packages/core`) — `detectIntent(text)` classifies the input purely by Chinese-character
   count: an exact 20/28/40/56 → a recognized poem form (`FORM_BY_COUNT`); anything else under
@@ -128,10 +142,10 @@ rewrite (`/api/**` → `api`) so the SPA calls it **same-origin** (no CORS).
   to stay under Firestore's 2048 vector-index cap) and runs `findNearest` (COSINE) over the
   `poem_lines` collection. The vector index is declared in `firestore.indexes.json`. The
   collection is populated **once** by the embedding job (唐诗三百首 + 宋词三百首,
-  traditional→simplified via opencc-js): the logic lives in `functions/src/ingest.ts` and runs
+  traditional→simplified via opencc-js): the logic lives in `code/web-api/src/ingest.ts` and runs
   server-side via the token-protected `POST /api/ingest` (preferred — Gemini is reachable from
   the function; call the **direct Cloud Run URL**, not the Hosting domain, which caps at 60s).
-  A local fallback runner `functions/scripts/embedCorpus.ts` (`npm run embed`) exists for when
+  A local fallback runner `code/web-api/scripts/embedCorpus.ts` (`npm run embed`) exists for when
   the operator's machine can reach Gemini directly. `agenticLoop` calls
   `retrieveSimilar()` (best-effort, falls back to ungrounded on failure) and injects the
   retrieved lines into `buildGeneratePrompt`; the lines are also shown in `GenerationPanel`.
@@ -150,9 +164,9 @@ A second build flavor of the same SPA, deployed to Tencent CloudBase to compare 
 Gemini (the engine's error counts are the objective metric — see `DEPLOY-CLOUDBASE.md`).
 - **Build-time switch:** `vite --mode cloudbase` loads `.env.cloudbase`
   (`VITE_AI_PROVIDER=hunyuan` + env ID + publishable key — public-by-design, committed).
-  `src/services/aiProvider.ts` is the dispatcher: it dynamically imports `hunyuanService.ts`
+  `code/web/src/services/aiProvider.ts` is the dispatcher: it dynamically imports `hunyuanService.ts`
   or `geminiService.ts`; its `AiProvider` interface makes signature drift a compile error.
-  Model-agnostic prompts live in `src/services/prompts.ts` (the `### 格律诗作` heading is the
+  Model-agnostic prompts live in `code/web/src/services/prompts.ts` (the `### 格律诗作` heading is the
   contract with `extractPoem()` — shared by both providers).
 - **混元 is called browser-side** via `@cloudbase/js-sdk` (provider `cloudbase` /
   `hy3-preview`, publishable key + a fixed registered app user via `signInWithPassword` —
@@ -165,18 +179,18 @@ Gemini (the engine's error counts are the objective metric — see `DEPLOY-CLOUD
   DEPLOY-CLOUDBASE.md 知识库 RAG. `@cloudbase/js-sdk` and `@cloudbase/ai` are pinned in
   lockstep (the latter exists only so the AI surface type-checks; upgrading one without
   the other silently degrades those types to `any` under `skipLibCheck`).
-- **HITL:** `cloudbase/functions/hitl-log/` (plain CJS, declared in `cloudbaserc.json`)
+- **HITL:** `code/miniprogram-api/functions/hitl-log/` (plain CJS, declared in `cloudbaserc.json`)
   writes to the CloudBase `poems` collection (client rules deny all). Both flavors stamp
   `provider`/`model` on log records so the comparison can read either store.
 - Deploy guide, console setup, troubleshooting, and the 8-input comparison protocol:
   `DEPLOY-CLOUDBASE.md`. Deploys are manual (`tcb` CLI) — CI only covers the Firebase flavor.
 
-### 6. The WeChat Mini Program flavor (`miniprogram/`, 诗人大比拼 port)
+### 6. The WeChat Mini Program flavor (`code/miniprogram/`, 诗人大比拼 port)
 
 A third flavor: a Taro + React WeChat Mini Program porting **诗人大比拼 (Poets' Battle)** —
 4 historical poets each write a poem from the same prompt, driven by 4 different LLMs in
 parallel, verified/corrected by the same local rhythm engine (`@poetry/core`, aliased in
-`miniprogram/config/index.ts`). It's the app's default (only) page — no toggle nav.
+`code/miniprogram/config/index.ts`). It's the app's default (only) page — no toggle nav.
 Full setup/deploy steps: `docs/deployment/SETUP.md`; publish/release checklist
 (registered as 为你赋诗一首, AppID `wx07f6812199ba3045`): `docs/release/PUBLISH.md`.
 - **Client auth mirrors flavor 5:** `@cloudbase/js-sdk` + `@cloudbase/adapter-wx_mp`
@@ -203,9 +217,9 @@ Full setup/deploy steps: `docs/deployment/SETUP.md`; publish/release checklist
   | DeepSeek | DeepSeek | `deepseek-v4-pro-202606` | fast (~10-20s), no thinking mode to disable |
   | 智谱 | Zhipu GLM | `glm-5.2` | send `thinking: { type: 'disabled' }` — same reasoning-mode latency issue as Qwen |
 
-  `MODEL_ROUTES` in `cloudbase/functions/battle-generate/index.js` and `battle-complete/index.js`
+  `MODEL_ROUTES` in `code/miniprogram-api/functions/battle-generate/index.js` and `battle-complete/index.js`
   (kept identical on purpose — dumb relays, same shape as flavor 4's `/api/generate`+`/api/complete`)
-  is the source of truth; `miniprogram/src/services/poets.ts`'s `ModelId`/`MODELS` must match it
+  is the source of truth; `code/miniprogram/src/services/poets.ts`'s `ModelId`/`MODELS` must match it
   exactly since the client passes these IDs straight through.
 - **Retry/timeout, twice:** `fetchWithRetry` must build a *fresh* `AbortSignal.timeout()` per
   attempt (a single signal shared across retries expires on the first slow attempt and fails
@@ -231,7 +245,7 @@ Full setup/deploy steps: `docs/deployment/SETUP.md`; publish/release checklist
   SDK, so a grep confirms whichever you searched for; read the runtime URL instead. Note the
   SDK also mints a client-side 32-hex `requestId` on blocked requests, so a `requestId` does
   **not** prove the request ever reached a server.
-- Cloud functions (`cloudbase/functions/battle-generate|complete|retrieve|log/`) declared in
+- Cloud functions (`code/miniprogram-api/functions/battle-generate|complete|retrieve|log/`) declared in
   `cloudbaserc.json`, deployed the same way as flavor 5: `tcb fn deploy <name> -e $ENV --force`.
   `battle-generate`/`battle-complete` both `require('@cloudbase/node-sdk')` — keep it declared
   in their `package.json` `dependencies`, not just installed locally; a missing declaration
@@ -286,7 +300,7 @@ Full setup/deploy steps: `docs/deployment/SETUP.md`; publish/release checklist
 - **Battle history ("我的诗")** is scoped by the same client-generated `clientId` as everything
   else in this flavor — no real per-user auth. A client-generated `battleId` (fresh per battle
   submission, `battleService.ts`'s `generateBattleId()`) threads through all 4 poets' `battle-log`
-  calls so `cloudbase/functions/battle-history` can group them back into one battle for the
+  calls so `code/miniprogram-api/functions/battle-history` can group them back into one battle for the
   list/detail pages. `battle-log` also caps each `clientId` at its most recent 30 battles,
   trimming the oldest on every write (`trimOldBattles`, fail-open like `checkBudget`). Both
   `trimOldBattles` and `battle-history`'s list query order via `.orderBy('createdAt', 'desc')`

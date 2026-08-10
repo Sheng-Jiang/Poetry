@@ -21,7 +21,7 @@
 | 5 | `poems`（CloudBase） | CloudBase 数据库 | HITL 日志 | 无程序读取（人工分析） | 累积中 |
 | 6 | `battle_poems` | CloudBase 数据库 | HITL 日志 **＋** 「我的诗」功能数据 | `battle-history` 云函数 | **在用** ✅ |
 | 7 | `rate_limits` / `battle_rate_limits` | Firestore / CloudBase | 运行时配额计数 | 各自的生成接口 | **在用** ✅ |
-| 8 | `cloudbase/kb/*.md` | 本地文件（gitignored） | 知识库上传中间产物 | 无（一次性上传用） | 可随时重生成 |
+| 8 | `code/miniprogram-api/kb/*.md` | 本地文件（gitignored） | 知识库上传中间产物 | 无（一次性上传用） | 可随时重生成 |
 | 9 | `7715-static-…` 存储桶 | CloudBase 静态托管 | CloudBase Web flavor 的站点文件 | 公网访客 | **在用** ✅ |
 | 10 | `706f-…` 存储桶 | CloudBase 云存储 | **不属于本项目**（见 §3.4） | 同环境下的另一个项目 | ⚠️ **勿删** |
 
@@ -39,11 +39,11 @@
                                   │
               ┌───────────────────┴───────────────────┐
               │                                       │
-   functions/src/ingest.ts                 cloudbase/scripts/buildKbFiles.ts
+   code/web-api/src/ingest.ts                 code/miniprogram-api/scripts/buildKbFiles.ts
    （云函数内跑，POST /api/ingest）           （本地跑，npm run build:kb）
               │                                       │
      按「段/行」切分                          按「整首诗」切分
-     gemini-embedding-001 (768d)              cloudbase/kb/*.md → 手动上传
+     gemini-embedding-001 (768d)              code/miniprogram-api/kb/*.md → 手动上传
               │                                       │
               ▼                                       ▼
    Firestore `poem_lines`                  CloudBase 知识库 poetry-corpus
@@ -67,8 +67,8 @@
 
 ### 1.2 Firestore `poem_lines`（Firebase flavor）
 
-- **生成脚本**：`functions/src/ingest.ts`，经 token 保护的 `POST /api/ingest` 在云函数内执行
-  （Gemini 从函数侧可达）。本地兜底跑法 `functions/scripts/embedCorpus.ts`（`npm run embed`）。
+- **生成脚本**：`code/web-api/src/ingest.ts`，经 token 保护的 `POST /api/ingest` 在云函数内执行
+  （Gemini 从函数侧可达）。本地兜底跑法 `code/web-api/scripts/embedCorpus.ts`（`npm run embed`）。
 - **切分粒度**：**一段（通常是一行/一联）一条文档**。
 - **文档 ID**：`sha1("<源名>|<正文>")` —— 内容哈希，所以**任务幂等可续跑**，超时后重跑会跳过
   已写入的部分。注意去重键含源名，所以 宋词三百首 与 全宋词 之间的重复词条**不会**互相去重。
@@ -76,13 +76,13 @@
 - **向量**：`gemini-embedding-001`，**768 维**（刻意压到 Firestore 向量索引 2048 维上限之下）。
   索引声明在 `firestore.indexes.json`。
 - **规模**：三源合计约 **7,134 段**（1,751 + 2,512 + 2,528 + 343，扣除少量源内重复）。
-- **检索**：`functions/src/index.ts` 的 `handleRetrieve()` —— 可选 `where('author','==',…)`
+- **检索**：`code/web-api/src/index.ts` 的 `handleRetrieve()` —— 可选 `where('author','==',…)`
   **先过滤再** `findNearest`（COSINE），因此指定作者时召回质量有保证。
-- **谁在读**：`src/services/geminiService.ts` 与 `src/services/poetsBattle.ts`（Web 版诗人大比拼）。
+- **谁在读**：`code/web/src/services/geminiService.ts` 与 `code/web/src/services/poetsBattle.ts`（Web 版诗人大比拼）。
 
 ### 1.3 CloudBase 知识库 `poetry-corpus`（CloudBase Web flavor ＋ 小程序）
 
-- **生成脚本**：`cloudbase/scripts/buildKbFiles.ts`（`npm run build:kb`）→ `cloudbase/kb/*.md`
+- **生成脚本**：`code/miniprogram-api/scripts/buildKbFiles.ts`（`npm run build:kb`）→ `code/miniprogram-api/kb/*.md`
   （gitignored），再由**人工**在 AI+ 控制台上传。**没有自动化管线。**
 - **切分粒度**：**一整首诗一个 `## 标题 · 作者（朝代）` 小节**。这行标题是把 chunk 解析回
   `PoemReference` 的**格式契约** —— 改格式必须同步改 `rag-retrieve` 与 `battle-retrieve`。
@@ -150,7 +150,7 @@
 #### 进展：语料已补齐，待上传（2026-08-10）
 
 `buildKbFiles.ts` 已补上与 `ingest.ts` 同口径的 全宋词 筛选，`npm run build:kb` 现在多产出一个
-`cloudbase/kb/全宋词.md`。同时**按正文去重**（抹掉空白后比对），剔除了与 宋词三百首 重复的
+`code/miniprogram-api/kb/全宋词.md`。同时**按正文去重**（抹掉空白后比对），剔除了与 宋词三百首 重复的
 10 首 —— 知识库只能全局召回、`limit` 硬顶 100，重复 chunk 会白白挤占召回名额。
 
 | 语料 | 上传前 | 上传后 |
@@ -301,7 +301,7 @@
 （未经证实——知识库 API 没有暴露"列出全部知识库"的接口，无法从命令行核实）。
 结论不变：**这个桶归属另一个项目，本项目无权处置。**
 
-### 3.5 `cloudbase/kb/*.md` — 一次性中间产物
+### 3.5 `code/miniprogram-api/kb/*.md` — 一次性中间产物
 
 `npm run build:kb` 的输出，gitignored。上传进知识库之后就没用了，**可随时删除、随时重生成**。
 唯一约束：`## 标题 · 作者（朝代）` 的行格式是解析契约，改了要同步改两个 retrieve 云函数。
@@ -328,14 +328,14 @@
 |---|---|---|
 | 知识库 `poetry-corpus` | ❌ **不能** | 线上小程序（v1.02）唯一 RAG 源。删除**不报错**，只会静默降级为无参照生成 |
 | Firestore `poem_lines` | ❌ 不能 | Firebase Web flavor 唯一 RAG 源 |
-| `cloudbase/kb/*.md`（本地） | ✅ 能 | 一次性产物，`npm run build:kb` 随时重生成 |
+| `code/miniprogram-api/kb/*.md`（本地） | ✅ 能 | 一次性产物，`npm run build:kb` 随时重生成 |
 | `poems`（两侧） | ⚠️ 保留 | 无程序读取，但这是数据飞轮的全部积累，删了不可恢复 |
 | `battle_poems` | ❌ 不能 | 「我的诗」的在线数据源；已自动限额 30 场/客户端 |
 | `rate_limits` / `battle_rate_limits` | ❌ 不能 | 集合缺失会**静默**关闭配额保护 |
 | `7715-static-…` 桶 | ❌ 不能 | CloudBase Web flavor 的站点本体 |
 | `706f-…` 桶 | ❌ **不能** | 本项目确实不读它，但里面是**另一个项目的活跃数据**（招投标文档，2026-08-06 上传），不归本项目处置 |
 
-**唯一真正冗余的只有本地 `cloudbase/kb/`。** 两套 RAG 数据看着像重复，实际上分属两朵互不连通的
+**唯一真正冗余的只有本地 `code/miniprogram-api/kb/`。** 两套 RAG 数据看着像重复，实际上分属两朵互不连通的
 云，各自服务不同的线上入口，都是必需的。
 
 **建议动作（按性价比排序）**
