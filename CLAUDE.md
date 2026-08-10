@@ -249,8 +249,14 @@ Full setup/deploy steps: `miniprogram/SETUP.md`; publish/release checklist
   globally and filter afterwards — which means **recall size is load-bearing**: at `limit=30`
   all of 苏轼/李清照/白居易 returned empty. It now uses `limit: 100` when an author is given,
   which is the API's **hard cap** (larger returns HTTP 200 + `code=FAILED_OPERATION`,
-  "limit value must between 1 and 100"). Still a heuristic over a ~600-chunk corpus — if a
-  poet starts coming back empty, this is why.
+  "limit value must between 1 and 100"). Still a heuristic over a ~650-chunk corpus — if a
+  poet starts coming back empty, this is why. **Corpus coverage is the other half of this:**
+  `ingest.ts` (Firebase side) pulls 全宋词 filtered to 苏轼/李清照, and `buildKbFiles.ts` did
+  not, so those two poets were nearly unreachable in the KB (2 and 1 hits per 100 recalled).
+  `buildKbFiles.ts` now generates a third file `全宋词.md` (404 poems, deduped by body text
+  against 宋词三百首) taking the corpus to 1,050 — but **the live KB only changes when the md
+  files are re-uploaded by hand in the AI+ console**, replacing (not adding alongside) the old
+  ones. Full numbers and the upload caveats: `DATA-INVENTORY.md` §2.1.
 
 ## Conventions & gotchas
 
