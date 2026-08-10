@@ -13,12 +13,20 @@ name: CI & Deploy to Firebase
 # fallbacks); the Linux runner resolves the right platform binaries at install.
 #
 # paths-ignore below skips this whole workflow (including the Firebase deploy)
-# for changes confined to the WeChat 小程序/CloudBase flavor or docs — those are
-# deployed separately via `tcb fn deploy` (see docs/deployment/SETUP.md /
-# DEPLOY-CLOUDBASE.md) and have no bearing on the Firebase Hosting/Functions
-# build. A push that touches both an ignored path and a real Firebase-relevant
-# file still runs normally — paths-ignore only skips when EVERY changed file
-# matches.
+# for changes confined to the WeChat 小程序/CloudBase flavor, docs, or marketing
+# assets — those are deployed separately via `tcb fn deploy` (see
+# docs/deployment/SETUP.md / DEPLOY-CLOUDBASE.md) and have no bearing on the
+# Firebase Hosting/Functions build. A push that touches both an ignored path and
+# a real Firebase-relevant file still runs normally — paths-ignore only skips
+# when EVERY changed file matches.
+#
+# NOTE the root-level entries (`cloudbaserc.json`, `.env.cloudbase`). Directory
+# globs like 'code/miniprogram-api/**' do NOT cover the config files that sit at
+# the repo root, so for a long time a CloudBase-only change to cloudbaserc.json
+# triggered a full Firebase deploy on its own. Both files are irrelevant here:
+# CI only ever builds the default (Firebase) flavor — it never runs
+# `build:cloudbase` — so nothing under the CloudBase flavor can affect this
+# build. If a new root-level config for another flavor appears, add it here too.
 
 on:
   push:
@@ -26,7 +34,11 @@ on:
     paths-ignore:
       - 'code/miniprogram/**'
       - 'code/miniprogram-api/**'
+      - 'cloudbaserc.json'
+      - '.env.cloudbase'
       - 'docs/**'
+      - 'archive/**'
+      - 'assets/**'
       - '.superpowers/**'
       - '**/*.md'
   pull_request:
@@ -34,7 +46,11 @@ on:
     paths-ignore:
       - 'code/miniprogram/**'
       - 'code/miniprogram-api/**'
+      - 'cloudbaserc.json'
+      - '.env.cloudbase'
       - 'docs/**'
+      - 'archive/**'
+      - 'assets/**'
       - '.superpowers/**'
       - '**/*.md'
   workflow_dispatch:
