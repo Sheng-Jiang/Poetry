@@ -249,8 +249,20 @@ Full setup/deploy steps: `miniprogram/SETUP.md`; publish/release checklist
   globally and filter afterwards — which means **recall size is load-bearing**: at `limit=30`
   all of 苏轼/李清照/白居易 returned empty. It now uses `limit: 100` when an author is given,
   which is the API's **hard cap** (larger returns HTTP 200 + `code=FAILED_OPERATION`,
-  "limit value must between 1 and 100"). Still a heuristic over a ~600-chunk corpus — if a
-  poet starts coming back empty, this is why.
+  "limit value must between 1 and 100"). Still a heuristic over a ~980-chunk corpus — if a
+  poet starts coming back empty, this is why. **Corpus coverage is the other half of this:**
+  `ingest.ts` (Firebase side) pulls 全宋词 filtered to 苏轼/李清照, and `buildKbFiles.ts` did
+  not, so those two poets were nearly unreachable in the KB (2 and 1 hits per 100 recalled).
+  Measured 2026-08-10: **per-poet recall tracks that poet's share of the corpus**, and ~5% is
+  the empirical floor for "never returns empty" — at 0.57% 白居易 recalled nothing on a third
+  of queries, silently generating ungrounded. So `buildKbFiles.ts` now **balances** rather than
+  merely adding: `POET_TARGET = 120` per battle poet (~12% each), pulling 全宋词 for 苏轼/李清照
+  and 全唐诗 for 李白/白居易, **capping** 苏轼 back down from 366, preferring poems in the four
+  app-supported forms, and even-stride sampling for reproducibility. Output is 4 md files / 978
+  poems. Note 唐诗三百首 upstream contains 14 self-duplicates (乐府 variant titles, conflicting
+  attributions) which the script drops, keeping the first occurrence. **The live KB only changes
+  when the md files are re-uploaded by hand in the AI+ console**, replacing (not adding
+  alongside) the old ones. Full numbers and upload caveats: `DATA-INVENTORY.md` §2.1.
 - **Battle history ("我的诗")** is scoped by the same client-generated `clientId` as everything
   else in this flavor — no real per-user auth. A client-generated `battleId` (fresh per battle
   submission, `battleService.ts`'s `generateBattleId()`) threads through all 4 poets' `battle-log`
