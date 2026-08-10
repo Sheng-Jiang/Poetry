@@ -8,7 +8,7 @@ This guide details the steps to set up, deploy, and verify the WeChat Mini Progr
    - Registered as 「为你赋诗一首」, AppID `wx07f6812199ba3045` — already set in
      [miniprogram/project.config.json](file:///Users/sheng/Developer/Poetry/miniprogram/project.config.json).
    - Publishing steps (console setup, domain whitelist, review, release): see
-     [PUBLISH.md](./PUBLISH.md).
+     [PUBLISH.md](../release/PUBLISH.md).
 
 2. **CloudBase CLI**:
    - Installed globally: `npm install -g @cloudbase/cli`

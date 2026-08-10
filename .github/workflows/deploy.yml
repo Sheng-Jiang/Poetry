@@ -14,7 +14,7 @@ name: CI & Deploy to Firebase
 #
 # paths-ignore below skips this whole workflow (including the Firebase deploy)
 # for changes confined to the WeChat 小程序/CloudBase flavor or docs — those are
-# deployed separately via `tcb fn deploy` (see miniprogram/SETUP.md /
+# deployed separately via `tcb fn deploy` (see docs/deployment/SETUP.md /
 # DEPLOY-CLOUDBASE.md) and have no bearing on the Firebase Hosting/Functions
 # build. A push that touches both an ignored path and a real Firebase-relevant
 # file still runs normally — paths-ignore only skips when EVERY changed file

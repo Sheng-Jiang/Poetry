@@ -276,7 +276,7 @@
 ⚠️ `battle_rate_limits` 与 `battle_poems` **两个集合必须在环境里预先存在**，否则会**静默**出问题：
 `checkBudget()` 的每条 catch 路径都返回 `true`，集合不存在 ＝ 预算完全失效且无任何日志；
 `battle_poems` 缺失则每次 `battle-log` 都返回 `Db or Table not exist` 而客户端直接忽略。
-建表命令见 `miniprogram/SETUP.md` §2。
+建表命令见 `docs/deployment/SETUP.md` §2。
 
 ### 3.4 CloudBase 的两个对象存储桶（别搞混）
 

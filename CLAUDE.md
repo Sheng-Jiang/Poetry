@@ -10,6 +10,26 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 through a thin backend proxy (Phase A) so the API key lives server-side and every
 generation is logged for the HITL data flywheel. UI strings, comments, and docs are in Chinese.
 
+## Repo layout
+
+```
+src/          Web SPA (Firebase + CloudBase flavors share this)
+functions/    Firebase backend — the /api/* proxy
+miniprogram/  WeChat Mini Program (Taro) — 诗人大比拼
+cloudbase/    Tencent CloudBase backend — battle-* and rag-retrieve functions
+packages/     @poetry/core — the rhythm engine, shared by all three flavors
+docs/         all documentation — start at docs/README.md
+archive/      superseded material, kept for history only — do not act on it
+assets/       marketing artifacts for the published mini program
+```
+
+Docs live under `docs/` (index: `docs/README.md`). Two things to know:
+`docs/design/` and `docs/plans/` are **historical records** — paths inside them
+reflect the repo as it was when written and were deliberately not rewritten in
+the 2026-08-10 reorg. And new specs belong in `docs/design/`, new plans in
+`docs/plans/` — the superpowers skill defaults to `docs/superpowers/…`, which is
+the old location.
+
 ## Commands
 
 ```bash
@@ -157,8 +177,8 @@ A third flavor: a Taro + React WeChat Mini Program porting **诗人大比拼 (Po
 4 historical poets each write a poem from the same prompt, driven by 4 different LLMs in
 parallel, verified/corrected by the same local rhythm engine (`@poetry/core`, aliased in
 `miniprogram/config/index.ts`). It's the app's default (only) page — no toggle nav.
-Full setup/deploy steps: `miniprogram/SETUP.md`; publish/release checklist
-(registered as 为你赋诗一首, AppID `wx07f6812199ba3045`): `miniprogram/PUBLISH.md`.
+Full setup/deploy steps: `docs/deployment/SETUP.md`; publish/release checklist
+(registered as 为你赋诗一首, AppID `wx07f6812199ba3045`): `docs/release/PUBLISH.md`.
 - **Client auth mirrors flavor 5:** `@cloudbase/js-sdk` + `@cloudbase/adapter-wx_mp`
   (registered via `cloudbase.useAdapters(adapter)` — **plural**; the singular `useAdapter`
   doesn't exist and throws at module load, blanking the whole page before any render), one
@@ -221,7 +241,7 @@ Full setup/deploy steps: `miniprogram/SETUP.md`; publish/release checklist
   return `Db or Table not exist`, and the client ignores it) and `battle_rate_limits`
   (`checkBudget()` in `battle-generate` is deliberately **fail-open** — every catch path
   returns `true`, so a missing collection disables the 150/day budget entirely and nothing is
-  logged). Creation commands are in `miniprogram/SETUP.md` §2; both were missing until
+  logged). Creation commands are in `docs/deployment/SETUP.md` §2; both were missing until
   2026-07-17.
 - **`battle-retrieve` env id:** use `process.env.TCB_ENV || process.env.SCF_NAMESPACE` — the
   SCF runtime does **not** inject `TCB_ENV`; `SCF_NAMESPACE` is the env id. (It previously read
