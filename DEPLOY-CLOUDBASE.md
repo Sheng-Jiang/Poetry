@@ -167,17 +167,73 @@ ID**（本环境为 `poetrycorpus_c2de`），传显示名 `poetry-corpus` 会返
   "message": "rpc error: ... KnowledgeSet_not_exist ..."}`，HTTP 状态码仍是 200 —— 中继函数
   判断成功/失败要看 body 里的 `code`/`data` 字段，不能只看 HTTP status。
 
+### 控制台入口（2026-08-10 核对）
+
+知识库**不是**左侧独立菜单项，而是 **AI+ 页面下的一个 tab**（`#/ai?tab=knowledge`）——
+这是它两次都很难找的原因。直达链接：
+
+```
+https://tcb.cloud.tencent.com/dev?envId=poetry-d1gtn4dqt7cf6c57b#/ai?tab=knowledge&knowledge=1&name=poetrycorpus_c2de
+```
+
+菜单路径：`tcb.cloud.tencent.com/dev` →（右上角选中环境 `poetry-d1gtn4dqt7cf6c57b`）→
+左侧 **AI+** → **知识库** tab → `poetry-corpus`。
+
+> 顺带一提：URL 里的 `name=poetrycorpus_c2de` 就是**知识库 ID**（不是显示名）。
+> 万一 `.env` 里的 `KB_NAME` 丢了，从这个地址栏里就能捞回来 —— 比翻详情页快。
+> 腾讯侧控制台改版不算罕见，若上面的链接失效，请顺手更新本节。
+
 ### 一次性建库步骤
 
 1. `npm run build:kb` 生成 `cloudbase/kb/*.md`（gitignored，产物可随时重生成）。
-2. AI+ 平台（tcb.cloud.tencent.com/dev）创建知识库 `poetry-corpus`，上传两个 md，等解析
-   完成，并在知识库详情页记下**知识库 ID**（本环境为 `poetrycorpus_c2de`，API 只认它）。
+2. AI+ 平台（入口见上节）创建知识库 `poetry-corpus`，上传 md，等解析
+   完成，并记下**知识库 ID**（本环境为 `poetrycorpus_c2de`，API 只认它）。
 3. `tcb env apikey create <名字> -e $E --json` 创建管理端 API Key，连同
    `KB_NAME=<知识库 ID>` 写入 gitignored `.env`（供 cloudbaserc `{{env.*}}` 部署注入）。
 4. `tcb fn deploy rag-retrieve -e $E --force`，`tcb fn detail` 确认环境变量为真实值。
 
 **计费**：知识库 embedding/检索走 `cloudbase` provider 的 token 资源包，与 hy3-preview
 对话同桶（2026-07-06 账单/用量核对确认，见排障第 9 条）。
+
+### 更新语料（重新上传）
+
+语料更新是**纯手工**操作：`tcb` CLI 没有 knowledge 子命令，网关也只暴露
+`/v1/knowledge/search`（2026-08-10 实测，其余 document 管理端点一律 404）。
+
+1. `npm run build:kb` 重新生成 `cloudbase/kb/*.md`（当前 4 个文件：唐诗三百首、宋词三百首、
+   全宋词、全唐诗；58+22 个分片要拉，约几分钟）。
+2. **先把知识库里现有文档全部删掉**，再上传新文件。
+   ⚠️ **上传是叠加不是替换** —— 漏删就会让重复 chunk 挤占那 100 条召回名额，
+   而召回名额正是这套架构里最稀缺的资源（`battle-retrieve` 只能全局召回后再按作者过滤）。
+   控制台列表显示的是内部随机文件名（如 `8zhdi7bfmsmm.md`），**要按 `fileTitle` 列辨认**。
+3. 等**全部**文档解析完成再测。解析完成前 chunk 不可检索，早测会误判成上传失败。
+4. **不需要**重新部署云函数：知识库 ID 没变，`KB_NAME` / `.env` / `rag-retrieve` /
+   `battle-retrieve` 全都不用动。解析一完成即刻生效 —— **包括线上已发布的小程序**，
+   无需发版。
+5. 按下面的脚本验收。判据：**四位出场诗人都不能有空召回**
+   （fail-open 会把空召回静默变成"无参照生成"，不会报错，所以必须主动测）。
+
+```bash
+set -a && . ./.env && set +a
+for a in 李白 白居易 苏轼 李清照; do
+  printf "%-8s" "$a"
+  curl -s -m 40 -X POST "https://poetry-d1gtn4dqt7cf6c57b.api.tcloudbasegateway.com/v1/knowledge/search" \
+    -H 'Content-Type: application/json' -H "Authorization: Bearer $KB_API_KEY" \
+    -d "{\"collectionView\":\"$KB_NAME\",\"search\":{\"content\":\"秋夜思乡\",\"limit\":100}}" \
+  | python3 -c "
+import sys,json,re
+docs=json.load(sys.stdin).get('data',{}).get('documents',[])
+n=sum(1 for d in docs if (m:=re.match(r'^##\s*.+?\s*·\s*(.+?)(?:（|\()', d['data']['text'])) and m.group(1).strip()=='$a')
+print(f'召回 {len(docs)} 条，命中 {n} 条', '❌ 空召回' if n==0 else '')"
+done
+```
+
+> **别用 `grep -o "· 李白（" | wc -l` 数**（踩过）：每个 document 还带着
+> `data.pre` / `data.next` 两个相邻 chunk 的全文，grep 会把它们一起数进去 ——
+> 实测同一次查询 grep 给出 40，实际命中只有 8。必须按 `data.text` 逐条解析。
+
+语料配比的来龙去脉、历次实测数据、以及"召回率随语料占比走、~5% 是零空召回下限"这个
+结论，见 `DATA-INVENTORY.md` §2.1。**只加不减会把语料推偏，务必按诗人配平。**
 
 ## 维护注意
 
