@@ -12,7 +12,7 @@ Two deployment flavors of the same SPA, plus a WeChat mini-program:
 |---|---|---|---|
 | **Firebase (default)** | Gemini via a thin backend proxy (key server-side) | Firestore vector search | `poetry-500709.web.app` |
 | **CloudBase (experiment)** | 混元 `hy3-preview`, called browser-side | CloudBase 知识库 via `rag-retrieve` relay | see `DEPLOY-CLOUDBASE.md` |
-| **小程序** | 诗人大比拼 — 4 poets via TokenHub (hy3/qwen3.5-plus/deepseek-v4-pro-202606/glm-5.2) | CloudBase 知识库 via `battle-retrieve` relay | `miniprogram/` (Taro), see `miniprogram/SETUP.md` |
+| **小程序** | 诗人大比拼 — 4 poets via TokenHub (hy3/qwen3.5-plus/deepseek-v4-pro-202606/glm-5.2) | CloudBase 知识库 via `battle-retrieve` relay | `miniprogram/` (Taro), see `docs/deployment/SETUP.md` |
 
 The two web flavors exist to compare 混元 vs Gemini on 格律 quality, using the engine's
 error counts as the objective metric (protocol in `DEPLOY-CLOUDBASE.md`).
@@ -34,6 +34,14 @@ There is a single smart input box. It reads what you type and steers you:
 A generated poem can be pushed back into the box for live re-checking, and a poem can be
 re-written by the AI on request. Detection lives in `packages/core/src/intentDetector.ts`;
 the engine and all shared pure logic live in the `@poetry/core` package (`packages/core/`).
+
+## 文档
+
+完整索引见 [`docs/README.md`](./docs/README.md)。常用的几份：
+
+- [数据清单](./docs/DATA-INVENTORY.md) —— 所有数据资产：在哪、谁在读、能不能删
+- [部署 · Firebase](./docs/deployment/DEPLOY.md) / [部署 · CloudBase](./docs/deployment/DEPLOY-CLOUDBASE.md)
+- [小程序环境搭建](./docs/deployment/SETUP.md) / [小程序发布清单](./docs/release/PUBLISH.md)
 
 ## Development
 
