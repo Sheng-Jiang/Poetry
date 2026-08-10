@@ -51,7 +51,7 @@ export default defineConfig<'vite'>(async (merge, { command, mode }) => {
       vite: {
         resolve: {
           alias: {
-            '@poetry/core': path.resolve(__dirname, '..', '..', 'packages', 'core', 'src', 'index.ts'),
+            '@poetry/core': path.resolve(__dirname, '..', '..', '..', 'packages', 'core', 'src', 'index.ts'),
           },
         },
       },

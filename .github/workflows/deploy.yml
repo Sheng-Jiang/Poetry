@@ -24,7 +24,7 @@ on:
   push:
     branches: [main]
     paths-ignore:
-      - 'miniprogram/**'
+      - 'code/miniprogram/**'
       - 'cloudbase/**'
       - 'docs/**'
       - '.superpowers/**'
@@ -32,7 +32,7 @@ on:
   pull_request:
     branches: [main]
     paths-ignore:
-      - 'miniprogram/**'
+      - 'code/miniprogram/**'
       - 'cloudbase/**'
       - 'docs/**'
       - '.superpowers/**'
