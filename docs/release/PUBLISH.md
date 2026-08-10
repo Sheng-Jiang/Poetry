@@ -82,7 +82,7 @@ Console → 设置 → 服务内容声明 → 用户隐私保护指引 → 更�
 ## Step 5 — Local + real-device verification
 
 - [ ] `cd miniprogram && npm run build:weapp` (already done if `dist/` is fresh).
-- [ ] Open the project in WeChat DevTools (import `miniprogram/`, it points at `./dist`).
+- [ ] Open the project in WeChat DevTools (import `code/miniprogram/`, it points at `./dist`).
   DevTools now shows AppID `wx07f6812199ba3045`; log in with the Step-2 account.
 - [ ] **Re-enable domain checking**: 详情 → 本地设置 → *uncheck*
   「不校验合法域名…」. The simulator now enforces Step 3's whitelist — this is the test

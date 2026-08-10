@@ -42,9 +42,9 @@ IDs are **account-specific service names**, not each vendor's public model name 
 `不支持的模型` or a blanket 401 from all 4, the account's enabled model list has likely
 changed; check
 [console.cloud.tencent.com/tokenhub/inference](https://console.cloud.tencent.com/tokenhub/inference)
-and update `MODEL_ROUTES` in both `cloudbase/functions/battle-generate/index.js` and
+and update `MODEL_ROUTES` in both `code/miniprogram-api/functions/battle-generate/index.js` and
 `battle-complete/index.js` (kept identical — update both), plus `ModelId`/`MODELS` in
-`miniprogram/src/services/poets.ts` to match.
+`code/miniprogram/src/services/poets.ts` to match.
 
 | Poet slot | Supplier | Model ID (as of 2026-07-11) | Reasoning-mode override |
 |---|---|---|---|
@@ -142,5 +142,5 @@ npm run build:weapp   # Produces production optimized build in dist/
   `cloudbaserc.json` runs `npm install` against exactly what's declared there, independent of
   what's installed locally).
 - **Deployed function changes don't seem to take effect**: local edits to
-  `cloudbase/functions/*` are not live until you `tcb fn deploy <name> -e $E --force` again —
+  `code/miniprogram-api/functions/*` are not live until you `tcb fn deploy <name> -e $E --force` again —
   there's no watch/auto-deploy for cloud functions.

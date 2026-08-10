@@ -45,7 +45,7 @@ firebase deploy --only hosting,functions,firestore --project poetry-500709
 
 ### 5. 调整免费额度
 公共额度默认 **每客户端每日 150 次模型调用（≈30 次生成）**，定义在
-`functions/src/index.ts` 的 `DAILY_CALL_LIMIT`。超额时前端会提示用户改用自带 Key。
+`code/web-api/src/index.ts` 的 `DAILY_CALL_LIMIT`。超额时前端会提示用户改用自带 Key。
 
 ### 6. CI 部署凭据（`FIREBASE_SERVICE_ACCOUNT` 仓库密钥）
 GitHub Actions 的 `deploy` 任务通过 `google-github-actions/auth` 使用一个服务账号
@@ -96,7 +96,7 @@ GEMINI_KEY="<你的 Gemini Key>" npm run embed
 ```
 > 若本地报 `UND_ERR_CONNECT_TIMEOUT`（Node 直连 Gemini 被网络/代理拦截），请改用方式 A。
 
-约 4000 条诗句，花费很小。扩充语料只需在 `functions/src/ingest.ts` 的 `SOURCES` 中增配后重跑。
+约 4000 条诗句，花费很小。扩充语料只需在 `code/web-api/src/ingest.ts` 的 `SOURCES` 中增配后重跑。
 
 > **向量索引手动部署**：CI 只部署 `firestore:rules`，不部署 indexes —— firebase-tools
 > 无法对已存在的*向量*索引做差异比较，会重复创建并返回 409 导致整个部署失败。

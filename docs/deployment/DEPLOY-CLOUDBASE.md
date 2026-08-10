@@ -3,7 +3,7 @@
 ## 这是什么
 
 同一个 SPA 的第二种构建形态：`vite --mode cloudbase` 读取 `.env.cloudbase`（`VITE_AI_PROVIDER=hunyuan`），
-`src/services/aiProvider.ts` 据此在构建期切换到 `hunyuanService.ts` —— 浏览器端直连腾讯混元
+`code/web/src/services/aiProvider.ts` 据此在构建期切换到 `hunyuanService.ts` —— 浏览器端直连腾讯混元
 （provider `cloudbase` / 模型 `hy3-preview`，实测默认不思考、首字约 2s）。
 Firebase/Gemini 仍是默认形态（`npm run build`），两者互不影响。
 
@@ -185,7 +185,7 @@ https://tcb.cloud.tencent.com/dev?envId=poetry-d1gtn4dqt7cf6c57b#/ai?tab=knowled
 
 ### 一次性建库步骤
 
-1. `npm run build:kb` 生成 `cloudbase/kb/*.md`（gitignored，产物可随时重生成）。
+1. `npm run build:kb` 生成 `code/miniprogram-api/kb/*.md`（gitignored，产物可随时重生成）。
 2. AI+ 平台（入口见上节）创建知识库 `poetry-corpus`，上传 md，等解析
    完成，并记下**知识库 ID**（本环境为 `poetrycorpus_c2de`，API 只认它）。
 3. `tcb env apikey create <名字> -e $E --json` 创建管理端 API Key，连同
@@ -200,7 +200,7 @@ https://tcb.cloud.tencent.com/dev?envId=poetry-d1gtn4dqt7cf6c57b#/ai?tab=knowled
 语料更新是**纯手工**操作：`tcb` CLI 没有 knowledge 子命令，网关也只暴露
 `/v1/knowledge/search`（2026-08-10 实测，其余 document 管理端点一律 404）。
 
-1. `npm run build:kb` 重新生成 `cloudbase/kb/*.md`（当前 4 个文件：唐诗三百首、宋词三百首、
+1. `npm run build:kb` 重新生成 `code/miniprogram-api/kb/*.md`（当前 4 个文件：唐诗三百首、宋词三百首、
    全宋词、全唐诗；58+22 个分片要拉，约几分钟）。
 2. **先把知识库里现有文档全部删掉**，再上传新文件。
    ⚠️ **上传是叠加不是替换** —— 漏删就会让重复 chunk 挤占那 100 条召回名额，
