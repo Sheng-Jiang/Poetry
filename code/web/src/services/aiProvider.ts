@@ -11,7 +11,16 @@ export interface GenerationLogPayload {
   isFullyValid: boolean;
 }
 
-/** 每个 AI provider 模块必须导出的运行时接口（结构化校验发生在 load() 的返回类型上）。 */
+/**
+ * AI provider 模块必须导出的运行时接口。
+ *
+ * 历史：本文件原是「Gemini / 混元」双 provider 的构建期分发器，靠 `VITE_AI_PROVIDER`
+ * 切换。混元 Web flavor 已于 2026-08-10 退役，如今只剩 Gemini 一个 provider。
+ * 保留这一层的原因有两个，都不是惯性：
+ *  1. `load()` 的动态 import 让 `geminiService`（含 @google/genai，约 326 kB）
+ *     单独成 chunk，不进首屏包 —— 改成静态 re-export 会让它并入主包。
+ *  2. 这个接口仍然对 `geminiService` 的导出形状做编译期校验。
+ */
 interface AiProvider {
   generateStream(
     apiKey: string,
@@ -24,12 +33,9 @@ interface AiProvider {
   logGeneration(payload: GenerationLogPayload): Promise<void>;
 }
 
-/** 构建期 provider 开关：`vite --mode cloudbase` 通过 .env.cloudbase 注入 VITE_AI_PROVIDER=hunyuan。 */
-export const IS_HUNYUAN = import.meta.env.VITE_AI_PROVIDER === 'hunyuan';
-
-// 动态 import：两种 SDK 各自成 chunk，浏览器只会加载当前 provider 的那一个。
+// 动态 import：让 Gemini SDK 单独成 chunk，不进首屏包（见上方接口注释）。
 function load(): Promise<AiProvider> {
-  return IS_HUNYUAN ? import('./hunyuanService') : import('./geminiService');
+  return import('./geminiService');
 }
 
 export async function generateStream(

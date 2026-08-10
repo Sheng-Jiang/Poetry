@@ -15,9 +15,9 @@ the loop against it (generate → verify → fix, up to 3 rounds), grounded by R
 
 > **Retired 2026-08-10:** a third flavor — the same SPA built for CloudBase with 混元
 > `hy3-preview` — existed to compare 混元 against Gemini on 格律 quality. It is no longer
-> deployed. Its code is still in the tree (`hunyuanService.ts`, the `aiProvider` dispatcher,
-> `build:cloudbase`) and its two cloud functions (`rag-retrieve`, `hitl-log`) are still
-> declared, but nothing calls them.
+> deployed, and its code has been removed: `hunyuanService.ts`, the dispatcher's hunyuan
+> branch, `.env.cloudbase`, the `build:cloudbase`/`dev:cloudbase` scripts, and the
+> `rag-retrieve` + `hitl-log` cloud functions are all gone.
 >
 > **CloudBase itself is not retired** — it still hosts the mini program's backend
 > (the five `battle-*` functions) and the 知识库 corpus that `battle-retrieve` reads.
@@ -59,8 +59,6 @@ npm run typecheck  # tsc -b
 npm run test       # rhythm-engine test suite (packages/core/src/testEngine.ts)
 npm run check      # lint + typecheck + test (what CI runs)
 
-npm run dev:cloudbase    # dev server for the CloudBase/混元 flavor
-npm run build:cloudbase  # build the CloudBase/混元 flavor
 npm run build:kb         # regenerate the CloudBase 知识库 corpus files
 ```
 
@@ -84,5 +82,5 @@ npm run build:kb         # regenerate the CloudBase 知识库 corpus files
   which has no proxy.
 - **CloudBase flavor:** no real secret in the client — a publishable key plus a fixed
   registered app user; spend is capped by the prepaid token package. The 知识库 admin API
-  key stays in a gitignored `.env`, injected into the `rag-retrieve` cloud function at
+  key stays in a gitignored `.env`, injected into the `battle-retrieve` cloud function at
   deploy time.

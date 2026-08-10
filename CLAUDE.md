@@ -14,11 +14,11 @@ generation is logged for the HITL data flywheel. UI strings, comments, and docs 
 
 ```
 code/
-  web/src/          Web SPA source (Firebase + CloudBase flavors share it)
+  web/src/          Web SPA source (Google Cloud / Firebase deployment)
   web-api/          Firebase backend — the /api/* proxy
   miniprogram/      WeChat Mini Program (Taro) — 诗人大比拼
-  miniprogram-api/  Tencent CloudBase backend — battle-* and rag-retrieve
-packages/core/      @poetry/core — the rhythm engine, shared by all three flavors
+  miniprogram-api/  Tencent CloudBase backend — the five battle-* functions
+packages/core/      @poetry/core — the rhythm engine, shared by both deployments
 docs/               all documentation — start at docs/README.md
 archive/            superseded material, kept for history only — do not act on it
 assets/             marketing artifacts for the published mini program
@@ -55,8 +55,6 @@ npm run test       # rhythm-engine test harness (packages/core/src/testEngine.ts
 npm run check      # lint + typecheck + test — run this before declaring done
 npm run preview    # serve the production build locally
 
-npm run dev:cloudbase    # dev server for the CloudBase/混元 flavor (loads .env.cloudbase)
-npm run build:cloudbase  # build the CloudBase/混元 flavor (VITE_AI_PROVIDER=hunyuan)
 npm run build:kb         # regenerate CloudBase 知识库 corpus md files (gitignored output)
 ```
 
@@ -160,11 +158,11 @@ rewrite (`/api/**` → `api`) so the SPA calls it **same-origin** (no CORS).
 
 ### 5. The CloudBase web flavor (混元, experiment) — **RETIRED 2026-08-10**
 
-> **No longer deployed.** There are now exactly **two deployments: Google Cloud (web) and the
-> mini program.** This section is kept because the code is still in the tree, but nothing here
-> is live: `hunyuanService.ts`, the `aiProvider` dispatcher's hunyuan branch, `.env.cloudbase`,
-> `dev:cloudbase`/`build:cloudbase`, and the `rag-retrieve` + `hitl-log` cloud functions all
-> have no remaining callers. The 混元-vs-Gemini comparison this flavor existed for is over.
+> **No longer deployed, and the code has been deleted.** There are now exactly **two
+> deployments: Google Cloud (web) and the mini program.** Removed on 2026-08-10: `hunyuanService.ts`, the dispatcher's hunyuan
+> branch, `.env.cloudbase`, `dev:cloudbase`/`build:cloudbase`, and the `rag-retrieve` +
+> `hitl-log` cloud functions are all gone. The 混元-vs-Gemini comparison this flavor existed
+> for is over. The section below is retained as a record of how it worked.
 >
 > **Do not conclude that CloudBase is unused.** The mini program's entire backend lives there —
 > the five `battle-*` functions, the `battle_poems`/`battle_rate_limits` collections, and the

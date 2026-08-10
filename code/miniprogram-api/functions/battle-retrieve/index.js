@@ -7,6 +7,37 @@
 
 const KB_HEADING_RE = /^##\s*(.+?)\s*·\s*(.+?)(?:（|\()(.+?)(?:）|\))/;
 
+/**
+ * 把知识库返回的一个 document 解析成 PoemReference。
+ * 标题行 `## 标题 · 作者（朝代）` 是与语料生成脚本 buildKbFiles.ts 之间的格式契约。
+ * 抽成独立函数仅为可测：导出的 `_parseDoc` 供 scripts/testRagParse.js 断言，
+ * 运行时行为与内联版本完全一致。
+ */
+function parseDoc(doc) {
+  const chunkText = doc?.data?.text ?? '';
+  const match = chunkText.match(KB_HEADING_RE);
+
+  // Extract title, author, dynasty
+  const title = match?.[1]?.trim() ?? '';
+  const docAuthor = match?.[2]?.trim() ?? '';
+  const dynasty = match?.[3]?.trim() ?? '';
+
+  // Remove heading line from chunk text
+  const cleanText = chunkText.replace(/^##\s*.+\n*/, '').trim();
+
+  const score = Number(doc?.score);
+  return {
+    text: cleanText,
+    title,
+    author: docAuthor,
+    dynasty,
+    source: doc?.documentSet?.fileTitle ?? '',
+    // 相似度→距离，与 Gemini 侧 COSINE 距离同向
+    distance: Number.isFinite(score) ? 1 - score : undefined,
+  };
+}
+exports._parseDoc = parseDoc;
+
 exports.main = async (event) => {
   const { text, author } = event;
   if (!text || typeof text !== 'string') {
@@ -16,7 +47,7 @@ exports.main = async (event) => {
   const topK = Number.isFinite(topKRaw) ? Math.min(Math.max(1, topKRaw), 10) : 5;
 
   // SCF 运行时并不注入 TCB_ENV，真正可用的是 SCF_NAMESPACE（值即 env id）——
-  // 与 rag-retrieve 保持一致。此前误用不存在的 CBR_ENV_ID，导致 envId 恒为
+  // 此前误用不存在的 CBR_ENV_ID，导致 envId 恒为
   // undefined，函数每次都从下面的配置检查处静默返空，小程序端 RAG 从未生效。
   const envId = process.env.TCB_ENV || process.env.SCF_NAMESPACE;
   const apiKey = process.env.KB_API_KEY;
@@ -62,29 +93,7 @@ exports.main = async (event) => {
 
     const docs = body?.data?.documents ?? [];
 
-    let results = docs.map((doc) => {
-      const chunkText = doc?.data?.text ?? '';
-      const match = chunkText.match(KB_HEADING_RE);
-      
-      // Extract title, author, dynasty
-      const title = match?.[1]?.trim() ?? '';
-      const docAuthor = match?.[2]?.trim() ?? '';
-      const dynasty = match?.[3]?.trim() ?? '';
-      
-      // Remove heading line from chunk text
-      const cleanText = chunkText.replace(/^##\s*.+\n*/, '').trim();
-
-      const score = Number(doc?.score);
-      return {
-        text: cleanText,
-        title,
-        author: docAuthor,
-        dynasty,
-        source: doc?.documentSet?.fileTitle ?? '',
-        // 相似度→距离，与 rag-retrieve / Gemini 侧 COSINE 距离同向
-        distance: Number.isFinite(score) ? 1 - score : undefined,
-      };
-    }).filter((r) => r.text && r.title);
+    let results = docs.map(parseDoc).filter((r) => r.text && r.title);
 
     // Filter by author if author filter is provided
     if (author && typeof author === 'string') {

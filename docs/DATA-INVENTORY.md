@@ -53,8 +53,8 @@
    （findNearest / COSINE）                   （/v1/knowledge/search）
               │                                       │
               ▼                                       ▼
-   /api/retrieve                          rag-retrieve      battle-retrieve
-   （Google Cloud Web）                  （已退役 ✗）      （小程序，唯一读取方）
+   /api/retrieve                                    battle-retrieve
+   （Google Cloud Web）                          （小程序，唯一读取方）
 ```
 
 ### 1.1 上游语料（四个源）
@@ -88,7 +88,8 @@
 - **生成脚本**：`code/miniprogram-api/scripts/buildKbFiles.ts`（`npm run build:kb`）→ `code/miniprogram-api/kb/*.md`
   （gitignored），再由**人工**在 AI+ 控制台上传。**没有自动化管线。**
 - **切分粒度**：**一整首诗一个 `## 标题 · 作者（朝代）` 小节**。这行标题是把 chunk 解析回
-  `PoemReference` 的**格式契约** —— 改格式必须同步改 `rag-retrieve` 与 `battle-retrieve`。
+  `PoemReference` 的**格式契约** —— 改格式必须同步改 `battle-retrieve`，并跑
+  `node code/miniprogram-api/scripts/testRagParse.js` 验证。
 - **规模**：
   - 初始 646 首（唐诗三百首 366 + 宋词三百首 280）。
   - **线上已于 2026-08-10 更新过一次**（1,050 首，补入 全宋词），实测发现白居易被稀释到
@@ -100,7 +101,7 @@
   （本环境 `poetrycorpus_c2de`），传控制台显示名 `poetry-corpus` 会 `KnowledgeSet_not_exist`。
   `.env` 里的 `KB_NAME` 存的就是这个 ID。
 - **检索**：`knowledge` 资源对**所有客户端**一律 `ACTION_FORBIDDEN`，必须由持管理端 API Key 的
-  云函数代查 —— 这就是 `rag-retrieve` / `battle-retrieve` 存在的唯一理由。
+  云函数代查 —— 这就是 `battle-retrieve` 存在的唯一理由。
 - **谁在读**：**只有 `battle-retrieve`（小程序）**。`rag-retrieve` 随 CloudBase Web flavor
   一同退役（2026-08-10，见 §2.2），函数与代码仍在仓库里但已无调用方。
   两者注入的是同一对 `KB_API_KEY` / `KB_NAME`（见 `cloudbaserc.json`）。
@@ -247,11 +248,11 @@
 
 | 资产 | 状态 |
 |---|---|
-| 云函数 `rag-retrieve` | 无调用方（唯一调用者是 `hunyuanService.ts`） |
-| 云函数 `hitl-log` | 无调用方（同上） |
+| 云函数 `rag-retrieve` | **已删除**（唯一调用者是 `hunyuanService.ts`） |
+| 云函数 `hitl-log` | **已删除**（同上）。⚠️ 线上部署的实例仍在，需手动 `tcb fn delete` |
 | CloudBase `poems` 集合 | 不再有新写入；存量是混元实验期的 HITL 记录，**未删除** |
 | 静态托管站点 + `7715-static-…` 桶 | 不再有访客 |
-| `hunyuanService.ts` / `aiProvider` 的 hunyuan 分支 / `.env.cloudbase` / `build:cloudbase` | 代码仍在仓库，无人调用 |
+| `hunyuanService.ts` / `aiProvider` 的 hunyuan 分支 / `.env.cloudbase` / `build:cloudbase` | **已从仓库删除**（2026-08-10） |
 
 **但这恰恰提高了知识库的重要性，而不是降低。** `poetry-corpus` 从「两个读取方」变成
 **只有 `battle-retrieve` 一个**，而它服务的是**已发布的线上小程序**。
@@ -278,7 +279,7 @@
 | 集合 | 位置 | 写入方 | 内容 |
 |---|---|---|---|
 | `poems` | Firestore | `POST /api/log` | 输入 → `iterations[]` 修正链 → 终稿，含 `provider`/`model` |
-| `poems` | CloudBase | 云函数 `hitl-log` | 同上（混元侧） |
+| `poems` | CloudBase | ~~云函数 `hitl-log`~~ | 混元侧历史记录；`hitl-log` 已删除，**不再有新写入** |
 | `battle_poems` | CloudBase | 云函数 `battle-log` | 每位诗人一条，靠 `battleId` 归组成一场比拼 |
 
 - 两侧记录都打了 `provider` / `model` 戳，所以混元-vs-Gemini 的对比可以从任一侧读。
@@ -341,7 +342,7 @@
 | `GEMINI_KEY` | GCP Secret Manager（`firebase functions:secrets:set`） | 生成 + embedding，仅服务端 |
 | `KB_API_KEY` / `KB_NAME` | gitignored `.env` → `cloudbaserc.json` 的 `{{env.*}}` 部署注入 | 知识库管理端检索（`KB_NAME` 存的是**知识库 ID** `poetrycorpus_c2de`） |
 | `TOKENHUB_API_KEY` | 同上 | 小程序四个模型的统一网关 |
-| `VITE_TCB_ENV_ID` 等 | `.env.cloudbase`（**故意提交**） | 公开信息：环境 ID + publishable key |
+| ~~`VITE_TCB_ENV_ID` 等~~ | ~~`.env.cloudbase`~~ | 随混元 Web flavor 一并删除（2026-08-10）。小程序的环境 ID 硬编码在 `battleService.ts` |
 | `FIREBASE_SERVICE_ACCOUNT` | GitHub repo secret | CI 部署 |
 
 环境 ID：Firebase `poetry-500709`；CloudBase `poetry-d1gtn4dqt7cf6c57b`。
