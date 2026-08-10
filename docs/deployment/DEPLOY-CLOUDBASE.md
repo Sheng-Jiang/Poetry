@@ -1,6 +1,19 @@
-# CloudBase 部署指南（混元实验形态）
+# CloudBase 部署指南
 
-## 这是什么
+> **⚠️ 2026-08-10 起，本文档的「Web flavor」部分已失效。**
+> 混元 Web flavor **不再部署**；现在只有两个部署：**Google Cloud（Web）** 与 **小程序**。
+> 静态托管站点、`rag-retrieve`、`hitl-log` 均已无调用方。
+>
+> **本文档仍然有效的部分**（小程序后端依赖它们）：
+> - 「知识库 RAG」一节 —— 控制台入口、API 结构、**更新语料流程**。知识库
+>   `poetry-corpus` 现在由 `battle-retrieve` **独家**读取，仍在线上服役。
+> - 云函数部署命令 `tcb fn deploy <name> -e $E --force`（用于五个 `battle-*` 函数）。
+> - 排障第 8～11 条（知识库相关）。
+>
+> 下面关于混元对话、`hy3-preview` 选型、应用账号登录、静态托管、混元-vs-Gemini
+> 对比协议的内容，均为**历史记录**。
+
+## 这是什么（历史）
 
 同一个 SPA 的第二种构建形态：`vite --mode cloudbase` 读取 `.env.cloudbase`（`VITE_AI_PROVIDER=hunyuan`），
 `code/web/src/services/aiProvider.ts` 据此在构建期切换到 `hunyuanService.ts` —— 浏览器端直连腾讯混元

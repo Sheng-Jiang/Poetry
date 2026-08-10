@@ -158,7 +158,19 @@ rewrite (`/api/**` → `api`) so the SPA calls it **same-origin** (no CORS).
   directly. `npm run dev` has no proxy, so local AI testing needs either a personal key or the
   Firebase emulators.
 
-### 5. The CloudBase flavor (混元, experiment)
+### 5. The CloudBase web flavor (混元, experiment) — **RETIRED 2026-08-10**
+
+> **No longer deployed.** There are now exactly **two deployments: Google Cloud (web) and the
+> mini program.** This section is kept because the code is still in the tree, but nothing here
+> is live: `hunyuanService.ts`, the `aiProvider` dispatcher's hunyuan branch, `.env.cloudbase`,
+> `dev:cloudbase`/`build:cloudbase`, and the `rag-retrieve` + `hitl-log` cloud functions all
+> have no remaining callers. The 混元-vs-Gemini comparison this flavor existed for is over.
+>
+> **Do not conclude that CloudBase is unused.** The mini program's entire backend lives there —
+> the five `battle-*` functions, the `battle_poems`/`battle_rate_limits` collections, and the
+> 知识库 `poetry-corpus`, which `battle-retrieve` is now the **sole** reader of. Deleting the
+> 知识库 would silently degrade the published mini program, because retrieval is fail-open.
+> See `docs/DATA-INVENTORY.md` §2.
 
 A second build flavor of the same SPA, deployed to Tencent CloudBase to compare 混元 against
 Gemini (the engine's error counts are the objective metric — see `DEPLOY-CLOUDBASE.md`).

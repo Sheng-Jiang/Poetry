@@ -6,16 +6,21 @@ poem. The deterministic rhythm engine runs entirely in the browser; AI generatio
 the loop against it (generate → verify → fix, up to 3 rounds), grounded by RAG over
 唐诗三百首 + 宋词三百首.
 
-Two deployment flavors of the same SPA, plus a WeChat mini-program:
+**Two deployments:**
 
-| Flavor | AI | RAG | Where |
+| Deployment | AI | RAG | Where |
 |---|---|---|---|
-| **Firebase (default)** | Gemini via a thin backend proxy (key server-side) | Firestore vector search | `poetry-500709.web.app` |
-| **CloudBase (experiment)** | 混元 `hy3-preview`, called browser-side | CloudBase 知识库 via `rag-retrieve` relay | see `DEPLOY-CLOUDBASE.md` |
+| **Web (Google Cloud / Firebase)** | Gemini via a thin backend proxy (key server-side) | Firestore vector search | `poetry-500709.web.app` |
 | **小程序** | 诗人大比拼 — 4 poets via TokenHub (hy3/qwen3.5-plus/deepseek-v4-pro-202606/glm-5.2) | CloudBase 知识库 via `battle-retrieve` relay | `code/miniprogram/` (Taro), see `docs/deployment/SETUP.md` |
 
-The two web flavors exist to compare 混元 vs Gemini on 格律 quality, using the engine's
-error counts as the objective metric (protocol in `DEPLOY-CLOUDBASE.md`).
+> **Retired 2026-08-10:** a third flavor — the same SPA built for CloudBase with 混元
+> `hy3-preview` — existed to compare 混元 against Gemini on 格律 quality. It is no longer
+> deployed. Its code is still in the tree (`hunyuanService.ts`, the `aiProvider` dispatcher,
+> `build:cloudbase`) and its two cloud functions (`rag-retrieve`, `hitl-log`) are still
+> declared, but nothing calls them.
+>
+> **CloudBase itself is not retired** — it still hosts the mini program's backend
+> (the five `battle-*` functions) and the 知识库 corpus that `battle-retrieve` reads.
 
 The two RAG stores share an upstream corpus but are **separate, non-interchangeable
 pipelines** in two disconnected clouds — the mini-program cannot reach Firestore, and the
