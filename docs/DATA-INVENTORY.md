@@ -25,7 +25,7 @@
 | 6 | `battle_poems` | CloudBase 数据库 | HITL 日志 **＋** 「我的诗」功能数据 | `battle-history` 云函数 | **在用** ✅ |
 | 7 | `rate_limits` / `battle_rate_limits` | Firestore / CloudBase | 运行时配额计数 | 各自的生成接口 | **在用** ✅ |
 | 8 | `code/miniprogram-api/kb/*.md` | 本地文件（gitignored） | 知识库上传中间产物 | 无（一次性上传用） | 可随时重生成 |
-| 9 | `7715-static-…` 存储桶 | CloudBase 静态托管 | 已退役的 CloudBase Web flavor 站点文件 | 无 | ⚠️ 已停用（见 §2.2） |
+| 9 | `7715-static-…` 存储桶 | CloudBase 静态托管 | 已退役的 CloudBase Web flavor 站点文件 | 无 | ⚠️ 已停用，站点仍可访问（见 §2.2） |
 | 10 | `706f-…` 存储桶 | CloudBase 云存储 | **不属于本项目**（见 §3.4） | 同环境下的另一个项目 | ⚠️ **勿删** |
 
 ---
@@ -248,14 +248,21 @@
 
 | 资产 | 状态 |
 |---|---|
-| 云函数 `rag-retrieve` | **已删除**（唯一调用者是 `hunyuanService.ts`） |
-| 云函数 `hitl-log` | **已删除**（同上）。⚠️ 线上部署的实例仍在，需手动 `tcb fn delete` |
+| 云函数 `rag-retrieve` | **已删除** —— 仓库与线上均已移除（`tcb fn delete`，2026-08-10） |
+| 云函数 `hitl-log` | **已删除** —— 同上 |
 | CloudBase `poems` 集合 | 不再有新写入；存量是混元实验期的 HITL 记录，**未删除** |
 | 静态托管站点 + `7715-static-…` 桶 | 不再有访客 |
 | `hunyuanService.ts` / `aiProvider` 的 hunyuan 分支 / `.env.cloudbase` / `build:cloudbase` | **已从仓库删除**（2026-08-10） |
 
 **但这恰恰提高了知识库的重要性，而不是降低。** `poetry-corpus` 从「两个读取方」变成
 **只有 `battle-retrieve` 一个**，而它服务的是**已发布的线上小程序**。
+
+**CloudBase 环境内现存云函数（2026-08-10 实测 `tcb fn list`）**：
+
+| 函数 | 归属 |
+|---|---|
+| `battle-generate` / `battle-complete` / `battle-retrieve` / `battle-log` / `battle-history` | 本项目（小程序后端），**全部在用** |
+| `reads-security-check` | ⚠️ **不属于本项目** —— 与 §3.4 的 `706f-…` 桶同源，是同环境下另一个项目的函数。**勿动** |
 
 ⚠️ **最容易犯的错误**：看到「CloudBase 上的 App 下线了」就顺手清理 CloudBase 资源。
 知识库 `poetry-corpus`、五个 `battle-*` 云函数、`battle_poems` 与 `battle_rate_limits`
