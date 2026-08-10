@@ -253,10 +253,16 @@ Full setup/deploy steps: `miniprogram/SETUP.md`; publish/release checklist
   poet starts coming back empty, this is why. **Corpus coverage is the other half of this:**
   `ingest.ts` (Firebase side) pulls 全宋词 filtered to 苏轼/李清照, and `buildKbFiles.ts` did
   not, so those two poets were nearly unreachable in the KB (2 and 1 hits per 100 recalled).
-  `buildKbFiles.ts` now generates a third file `全宋词.md` (404 poems, deduped by body text
-  against 宋词三百首) taking the corpus to 1,050 — but **the live KB only changes when the md
-  files are re-uploaded by hand in the AI+ console**, replacing (not adding alongside) the old
-  ones. Full numbers and the upload caveats: `DATA-INVENTORY.md` §2.1.
+  Measured 2026-08-10: **per-poet recall tracks that poet's share of the corpus**, and ~5% is
+  the empirical floor for "never returns empty" — at 0.57% 白居易 recalled nothing on a third
+  of queries, silently generating ungrounded. So `buildKbFiles.ts` now **balances** rather than
+  merely adding: `POET_TARGET = 120` per battle poet (~12% each), pulling 全宋词 for 苏轼/李清照
+  and 全唐诗 for 李白/白居易, **capping** 苏轼 back down from 366, preferring poems in the four
+  app-supported forms, and even-stride sampling for reproducibility. Output is 4 md files / 978
+  poems. Note 唐诗三百首 upstream contains 14 self-duplicates (乐府 variant titles, conflicting
+  attributions) which the script drops, keeping the first occurrence. **The live KB only changes
+  when the md files are re-uploaded by hand in the AI+ console**, replacing (not adding
+  alongside) the old ones. Full numbers and upload caveats: `DATA-INVENTORY.md` §2.1.
 
 ## Conventions & gotchas
 
