@@ -4,7 +4,7 @@
 |---|---|---|
 | [`DATA-INVENTORY.md`](./DATA-INVENTORY.md) | **数据清单** —— 全部持久化数据资产：两套 RAG 语料、HITL 日志、配额计数、对象存储桶、凭据；谁在读、能不能删 | 动任何数据、语料或存储之前 |
 | [`deployment/DEPLOY.md`](./deployment/DEPLOY.md) | Firebase flavor 部署（Hosting + Functions + Firestore） | 部署 Web 版 |
-| [`deployment/DEPLOY-CLOUDBASE.md`](./deployment/DEPLOY-CLOUDBASE.md) | CloudBase/混元 flavor 部署；知识库控制台入口与**语料更新流程** | 部署 CloudBase 版、更新 RAG 语料 |
+| [`deployment/DEPLOY-CLOUDBASE.md`](./deployment/DEPLOY-CLOUDBASE.md) | 知识库控制台入口与**语料更新流程**；小程序后端云函数部署。（混元 Web flavor 部分已于 2026-08-10 退役，仅存历史） | 更新 RAG 语料、部署 `battle-*` 云函数 |
 | [`deployment/SETUP.md`](./deployment/SETUP.md) | 小程序本地开发环境搭建、云函数与集合创建 | 首次搭小程序环境 |
 | [`release/PUBLISH.md`](./release/PUBLISH.md) | 小程序提审与发布清单 | 发版 |
 | [`vision/`](./vision/) | 产品愿景规划 | 想清楚要做什么 |

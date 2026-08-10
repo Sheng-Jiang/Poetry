@@ -6,16 +6,21 @@ poem. The deterministic rhythm engine runs entirely in the browser; AI generatio
 the loop against it (generate → verify → fix, up to 3 rounds), grounded by RAG over
 唐诗三百首 + 宋词三百首.
 
-Two deployment flavors of the same SPA, plus a WeChat mini-program:
+**Two deployments:**
 
-| Flavor | AI | RAG | Where |
+| Deployment | AI | RAG | Where |
 |---|---|---|---|
-| **Firebase (default)** | Gemini via a thin backend proxy (key server-side) | Firestore vector search | `poetry-500709.web.app` |
-| **CloudBase (experiment)** | 混元 `hy3-preview`, called browser-side | CloudBase 知识库 via `rag-retrieve` relay | see `DEPLOY-CLOUDBASE.md` |
+| **Web (Google Cloud / Firebase)** | Gemini via a thin backend proxy (key server-side) | Firestore vector search | `poetry-500709.web.app` |
 | **小程序** | 诗人大比拼 — 4 poets via TokenHub (hy3/qwen3.5-plus/deepseek-v4-pro-202606/glm-5.2) | CloudBase 知识库 via `battle-retrieve` relay | `code/miniprogram/` (Taro), see `docs/deployment/SETUP.md` |
 
-The two web flavors exist to compare 混元 vs Gemini on 格律 quality, using the engine's
-error counts as the objective metric (protocol in `DEPLOY-CLOUDBASE.md`).
+> **Retired 2026-08-10:** a third flavor — the same SPA built for CloudBase with 混元
+> `hy3-preview` — existed to compare 混元 against Gemini on 格律 quality. It is no longer
+> deployed, and its code has been removed: `hunyuanService.ts`, the dispatcher's hunyuan
+> branch, `.env.cloudbase`, the `build:cloudbase`/`dev:cloudbase` scripts, and the
+> `rag-retrieve` + `hitl-log` cloud functions are all gone.
+>
+> **CloudBase itself is not retired** — it still hosts the mini program's backend
+> (the five `battle-*` functions) and the 知识库 corpus that `battle-retrieve` reads.
 
 The two RAG stores share an upstream corpus but are **separate, non-interchangeable
 pipelines** in two disconnected clouds — the mini-program cannot reach Firestore, and the
@@ -54,8 +59,6 @@ npm run typecheck  # tsc -b
 npm run test       # rhythm-engine test suite (packages/core/src/testEngine.ts)
 npm run check      # lint + typecheck + test (what CI runs)
 
-npm run dev:cloudbase    # dev server for the CloudBase/混元 flavor
-npm run build:cloudbase  # build the CloudBase/混元 flavor
 npm run build:kb         # regenerate the CloudBase 知识库 corpus files
 ```
 
@@ -79,5 +82,5 @@ npm run build:kb         # regenerate the CloudBase 知识库 corpus files
   which has no proxy.
 - **CloudBase flavor:** no real secret in the client — a publishable key plus a fixed
   registered app user; spend is capped by the prepaid token package. The 知识库 admin API
-  key stays in a gitignored `.env`, injected into the `rag-retrieve` cloud function at
+  key stays in a gitignored `.env`, injected into the `battle-retrieve` cloud function at
   deploy time.

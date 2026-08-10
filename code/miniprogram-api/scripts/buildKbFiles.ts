@@ -2,8 +2,9 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import * as OpenCC from 'opencc-js';
 
 // 生成知识库上传文件：与 functions/src/ingest.ts 同源同转换（chinese-poetry + 繁→简），
-// 每首诗一个 "## 标题 · 作者（朝代）" 小节 —— 该标题行是 rag-retrieve 解析回
-// PoemReference 的契约，改动格式必须同步改 cloudbase/functions/rag-retrieve/index.js。
+// 每首诗一个 "## 标题 · 作者（朝代）" 小节 —— 该标题行是 battle-retrieve 解析回
+// PoemReference 的契约，改动格式必须同步改
+// code/miniprogram-api/functions/battle-retrieve/index.js（并跑 scripts/testRagParse.js）。
 //
 // 【为什么要按诗人配平语料】知识库检索 API 不支持按元数据过滤，battle-retrieve 只能全局
 // 召回 100 条再按作者筛，所以某位诗人能召回多少，基本取决于他在语料里的占比。

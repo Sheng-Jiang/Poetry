@@ -5,7 +5,7 @@
 | 测试 | 测什么 | 怎么跑 |
 |---|---|---|
 | `packages/core/src/testEngine.ts` | 格律引擎 `checkPoem()` —— 平仄、押韵、粘对、拗救 | `npm run test`（经 tsx） |
-| `code/miniprogram-api/scripts/testRagParse.js` | `rag-retrieve` 把知识库 chunk 解析回 `PoemReference` 的契约 | `node code/miniprogram-api/scripts/testRagParse.js` |
+| `code/miniprogram-api/scripts/testRagParse.js` | `battle-retrieve` 把知识库 chunk 解析回 `PoemReference` 的契约（小程序 RAG 的生命线） | `node code/miniprogram-api/scripts/testRagParse.js` |
 
 ## 为什么测试不集中放在顶层 test/ 目录
 
@@ -17,7 +17,7 @@
 
 ## 优先测什么
 
-格律引擎是**唯一确定性的、纯函数的核心**，也是全部三个 flavor 共用的部分，所以测试火力
+格律引擎是**唯一确定性的、纯函数的核心**，也是两个部署共用的部分，所以测试火力
 集中在这里；`testEngine.ts` 是普通的 console 断言，失败即 `throw`。
 
 LLM 生成侧**刻意不做单元测试** —— 输出不确定。它的正确性由引擎在 agentic loop 里

@@ -9,8 +9,6 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "dev:cloudbase": "vite --mode cloudbase",
-    "build:cloudbase": "tsc -b && vite build --mode cloudbase",
     "build:kb": "tsx code/miniprogram-api/scripts/buildKbFiles.ts",
     "lint": "oxlint",
     "typecheck": "tsc -b",

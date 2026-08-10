@@ -4,9 +4,12 @@
 最后核对：**2026-08-10**（所有"线上状态"一栏均为当日实测，见文末「复核方法」）。
 
 > **结论先行：CloudBase AI 知识库 `poetry-corpus` 仍在使用，不能删。**
-> 它是**小程序「诗人大比拼」（已发布 v1.02）唯一的 RAG 检索源**，也是 CloudBase/混元
-> Web flavor 的检索源。详见 [§2](#2-cloudbase-ai-知识库-poetry-corpus剩余用途) 与
-> [§5 处置建议](#5-处置建议)。
+> 它是**已发布小程序「诗人大比拼」v1.02 唯一的 RAG 检索源**。
+> 2026-08-10 混元 Web flavor 退役后，它的读取方从两个变成一个 —— 这让它**更**关键，而非更不
+> 关键（见 [§2.2](#22-cloudbase-web-flavor-退役2026-08-10--知识库反而更关键了)）。
+> 详见 [§2](#2-cloudbase-ai-知识库-poetry-corpus剩余用途) 与 [§5 处置建议](#5-处置建议)。
+>
+> **现在只有两个部署：Google Cloud（Web）与小程序。**
 
 ---
 
@@ -15,14 +18,14 @@
 | # | 数据资产 | 位置 | 类型 | 读取方 | 状态 |
 |---|---|---|---|---|---|
 | 1 | `poem_lines` | Firestore（`poetry-500709`） | RAG 向量库 | Web/Firebase flavor | **在用** ✅ |
-| 2 | 知识库 `poetry-corpus` | CloudBase AI+（`poetry-d1gtn4dqt7cf6c57b`） | RAG 托管库 | 小程序 **＋** CloudBase Web flavor | **在用** ✅ |
-| 3 | `PINGSHUI_DICT` | 仓库内 `packages/core/src/pingshui.ts` | 生成的静态数据 | 全部三个 flavor（浏览器/小程序内） | **在用** ✅ |
+| 2 | 知识库 `poetry-corpus` | CloudBase AI+（`poetry-d1gtn4dqt7cf6c57b`） | RAG 托管库 | **小程序（唯一读取方）** | **在用** ✅ |
+| 3 | `PINGSHUI_DICT` | 仓库内 `packages/core/src/pingshui.ts` | 生成的静态数据 | 两个部署都用（浏览器/小程序内） | **在用** ✅ |
 | 4 | `poems`（Firestore） | Firestore | HITL 日志 | 无程序读取（人工分析） | 累积中 |
 | 5 | `poems`（CloudBase） | CloudBase 数据库 | HITL 日志 | 无程序读取（人工分析） | 累积中 |
 | 6 | `battle_poems` | CloudBase 数据库 | HITL 日志 **＋** 「我的诗」功能数据 | `battle-history` 云函数 | **在用** ✅ |
 | 7 | `rate_limits` / `battle_rate_limits` | Firestore / CloudBase | 运行时配额计数 | 各自的生成接口 | **在用** ✅ |
 | 8 | `code/miniprogram-api/kb/*.md` | 本地文件（gitignored） | 知识库上传中间产物 | 无（一次性上传用） | 可随时重生成 |
-| 9 | `7715-static-…` 存储桶 | CloudBase 静态托管 | CloudBase Web flavor 的站点文件 | 公网访客 | **在用** ✅ |
+| 9 | `7715-static-…` 存储桶 | CloudBase 静态托管 | 已退役的 CloudBase Web flavor 站点文件 | 无 | ⚠️ 已停用（见 §2.2） |
 | 10 | `706f-…` 存储桶 | CloudBase 云存储 | **不属于本项目**（见 §3.4） | 同环境下的另一个项目 | ⚠️ **勿删** |
 
 ---
@@ -50,8 +53,8 @@
    （findNearest / COSINE）                   （/v1/knowledge/search）
               │                                       │
               ▼                                       ▼
-   /api/retrieve                          rag-retrieve      battle-retrieve
-   （Firebase Web flavor）                （CloudBase Web）   （小程序）
+   /api/retrieve                                    battle-retrieve
+   （Google Cloud Web）                          （小程序，唯一读取方）
 ```
 
 ### 1.1 上游语料（四个源）
@@ -80,12 +83,13 @@
   **先过滤再** `findNearest`（COSINE），因此指定作者时召回质量有保证。
 - **谁在读**：`code/web/src/services/geminiService.ts` 与 `code/web/src/services/poetsBattle.ts`（Web 版诗人大比拼）。
 
-### 1.3 CloudBase 知识库 `poetry-corpus`（CloudBase Web flavor ＋ 小程序）
+### 1.3 CloudBase 知识库 `poetry-corpus`（**小程序唯一的检索源**）
 
 - **生成脚本**：`code/miniprogram-api/scripts/buildKbFiles.ts`（`npm run build:kb`）→ `code/miniprogram-api/kb/*.md`
   （gitignored），再由**人工**在 AI+ 控制台上传。**没有自动化管线。**
 - **切分粒度**：**一整首诗一个 `## 标题 · 作者（朝代）` 小节**。这行标题是把 chunk 解析回
-  `PoemReference` 的**格式契约** —— 改格式必须同步改 `rag-retrieve` 与 `battle-retrieve`。
+  `PoemReference` 的**格式契约** —— 改格式必须同步改 `battle-retrieve`，并跑
+  `node code/miniprogram-api/scripts/testRagParse.js` 验证。
 - **规模**：
   - 初始 646 首（唐诗三百首 366 + 宋词三百首 280）。
   - **线上已于 2026-08-10 更新过一次**（1,050 首，补入 全宋词），实测发现白居易被稀释到
@@ -97,9 +101,10 @@
   （本环境 `poetrycorpus_c2de`），传控制台显示名 `poetry-corpus` 会 `KnowledgeSet_not_exist`。
   `.env` 里的 `KB_NAME` 存的就是这个 ID。
 - **检索**：`knowledge` 资源对**所有客户端**一律 `ACTION_FORBIDDEN`，必须由持管理端 API Key 的
-  云函数代查 —— 这就是 `rag-retrieve` / `battle-retrieve` 存在的唯一理由。
-- **谁在读**：`rag-retrieve`（CloudBase Web）与 `battle-retrieve`（小程序）**共用同一个知识库**
-  （两个云函数注入的是同一对 `KB_API_KEY` / `KB_NAME`，见 `cloudbaserc.json`）。
+  云函数代查 —— 这就是 `battle-retrieve` 存在的唯一理由。
+- **谁在读**：**只有 `battle-retrieve`（小程序）**。`rag-retrieve` 随 CloudBase Web flavor
+  一同退役（2026-08-10，见 §2.2），函数与代码仍在仓库里但已无调用方。
+  两者注入的是同一对 `KB_API_KEY` / `KB_NAME`（见 `cloudbaserc.json`）。
 
 ---
 
@@ -109,8 +114,8 @@
 
 | 读取方 | 调用链 | 是否线上 |
 |---|---|---|
-| **小程序「诗人大比拼」** | `battleService.ts:282 retrieveSimilar()` → 云函数 `battle-retrieve` → 知识库 | ✅ **已发布 v1.02，线上运行中** |
-| CloudBase/混元 Web flavor | `hunyuanService.ts:79 retrieveSimilar()` → 云函数 `rag-retrieve` → 知识库 | ✅ 已部署（对比实验用） |
+| **小程序「诗人大比拼」** | `battleService.ts:282 retrieveSimilar()` → 云函数 `battle-retrieve` → 知识库 | ✅ **已发布 v1.02，线上运行中 —— 唯一读取方** |
+| ~~CloudBase/混元 Web flavor~~ | ~~`hunyuanService.ts` → `rag-retrieve` → 知识库~~ | ❌ **2026-08-10 退役**（见 §2.2） |
 
 关键点：**小程序 flavor 完全不碰 Firestore。** 它跑在腾讯云一侧，`poem_lines` 对它不可达；
 知识库是它**唯一**的检索源。
@@ -235,6 +240,28 @@
 2. 等三份文档**解析完成**再测；解析完成前 chunk 不可检索，早测会误判成上传失败。
 3. 上传后按 §6 复测四位诗人，验收标准：**四人都零空召回**。
 
+### 2.2 CloudBase Web flavor 退役（2026-08-10）—— 知识库反而更关键了
+
+混元 Web flavor 不再部署。现在全项目只有**两个部署**：**Google Cloud（Web）** 与 **小程序**。
+
+随之失去调用方的东西：
+
+| 资产 | 状态 |
+|---|---|
+| 云函数 `rag-retrieve` | **已删除**（唯一调用者是 `hunyuanService.ts`） |
+| 云函数 `hitl-log` | **已删除**（同上）。⚠️ 线上部署的实例仍在，需手动 `tcb fn delete` |
+| CloudBase `poems` 集合 | 不再有新写入；存量是混元实验期的 HITL 记录，**未删除** |
+| 静态托管站点 + `7715-static-…` 桶 | 不再有访客 |
+| `hunyuanService.ts` / `aiProvider` 的 hunyuan 分支 / `.env.cloudbase` / `build:cloudbase` | **已从仓库删除**（2026-08-10） |
+
+**但这恰恰提高了知识库的重要性，而不是降低。** `poetry-corpus` 从「两个读取方」变成
+**只有 `battle-retrieve` 一个**，而它服务的是**已发布的线上小程序**。
+
+⚠️ **最容易犯的错误**：看到「CloudBase 上的 App 下线了」就顺手清理 CloudBase 资源。
+知识库 `poetry-corpus`、五个 `battle-*` 云函数、`battle_poems` 与 `battle_rate_limits`
+集合**全部仍在服役**，删掉任何一个都会影响线上小程序 —— 而且由于检索层 fail-open，
+**不会有任何报错**，只会让四位诗人悄悄失去参照。
+
 ---
 
 ## 3. 其余数据资产
@@ -243,7 +270,7 @@
 
 - **位置**：`packages/core/src/pingshui.ts`（**生成数据，禁止手改、禁止重排版**）。
 - **格式**：每行一个韵部 `[韵部名, 原始声调, 该韵部全部收录字]`，模块加载时解码为 `PINGSHUI_DICT`。
-- **用途**：格律引擎 `checkPoem()` 的全部声调/韵部判定来源。**三个 flavor 共用**，
+- **用途**：格律引擎 `checkPoem()` 的全部声调/韵部判定来源。**两个部署共用**，
   随 bundle 发到客户端，不涉及任何服务端存储。
 - **注意**：文件体积很大，读取/编辑成本高，避免整文件读入。
 
@@ -252,7 +279,7 @@
 | 集合 | 位置 | 写入方 | 内容 |
 |---|---|---|---|
 | `poems` | Firestore | `POST /api/log` | 输入 → `iterations[]` 修正链 → 终稿，含 `provider`/`model` |
-| `poems` | CloudBase | 云函数 `hitl-log` | 同上（混元侧） |
+| `poems` | CloudBase | ~~云函数 `hitl-log`~~ | 混元侧历史记录；`hitl-log` 已删除，**不再有新写入** |
 | `battle_poems` | CloudBase | 云函数 `battle-log` | 每位诗人一条，靠 `battleId` 归组成一场比拼 |
 
 - 两侧记录都打了 `provider` / `model` 戳，所以混元-vs-Gemini 的对比可以从任一侧读。
@@ -287,7 +314,7 @@
 | `7715-static-poetry-d1gtn4dqt7cf6c57b-1305558252` | 静态托管 | CloudBase/混元 Web flavor 的 `dist/`（`tcb hosting deploy` 的目标） | **在用**，站点 `https://poetry-d1gtn4dqt7cf6c57b-1305558252.tcloudbaseapp.com`（实测 HTTP 200） |
 | `706f-poetry-d1gtn4dqt7cf6c57b-1305558252` | 云存储（COS） | 见下 | **本项目从不读写** |
 
-**本项目（三个 flavor 全部）不使用云存储。** 全仓库搜不到任何 `uploadFile` /
+**本项目的两个部署都不使用云存储。** 全仓库搜不到任何 `uploadFile` /
 `getTempFileURL` / `downloadFile` / `cloud://` 调用。唯一涉及图片的功能——小程序的分享海报
 ——是**纯本地**链路：`shareImage.ts:273` `canvasToTempFilePath()` 生成设备临时文件，
 交给 `wx.showShareImageMenu()`（低版本降级 `saveImageToPhotosAlbum`），全程不上云。
@@ -315,7 +342,7 @@
 | `GEMINI_KEY` | GCP Secret Manager（`firebase functions:secrets:set`） | 生成 + embedding，仅服务端 |
 | `KB_API_KEY` / `KB_NAME` | gitignored `.env` → `cloudbaserc.json` 的 `{{env.*}}` 部署注入 | 知识库管理端检索（`KB_NAME` 存的是**知识库 ID** `poetrycorpus_c2de`） |
 | `TOKENHUB_API_KEY` | 同上 | 小程序四个模型的统一网关 |
-| `VITE_TCB_ENV_ID` 等 | `.env.cloudbase`（**故意提交**） | 公开信息：环境 ID + publishable key |
+| ~~`VITE_TCB_ENV_ID` 等~~ | ~~`.env.cloudbase`~~ | 随混元 Web flavor 一并删除（2026-08-10）。小程序的环境 ID 硬编码在 `battleService.ts` |
 | `FIREBASE_SERVICE_ACCOUNT` | GitHub repo secret | CI 部署 |
 
 环境 ID：Firebase `poetry-500709`；CloudBase `poetry-d1gtn4dqt7cf6c57b`。
@@ -332,7 +359,7 @@
 | `poems`（两侧） | ⚠️ 保留 | 无程序读取，但这是数据飞轮的全部积累，删了不可恢复 |
 | `battle_poems` | ❌ 不能 | 「我的诗」的在线数据源；已自动限额 30 场/客户端 |
 | `rate_limits` / `battle_rate_limits` | ❌ 不能 | 集合缺失会**静默**关闭配额保护 |
-| `7715-static-…` 桶 | ❌ 不能 | CloudBase Web flavor 的站点本体 |
+| `7715-static-…` 桶 | ⚠️ 可以，但需确认 | 已退役的 CloudBase Web flavor 站点。不再有访客，删除前请确认没有对外分发过该域名 |
 | `706f-…` 桶 | ❌ **不能** | 本项目确实不读它，但里面是**另一个项目的活跃数据**（招投标文档，2026-08-06 上传），不归本项目处置 |
 
 **唯一真正冗余的只有本地 `code/miniprogram-api/kb/`。** 两套 RAG 数据看着像重复，实际上分属两朵互不连通的
