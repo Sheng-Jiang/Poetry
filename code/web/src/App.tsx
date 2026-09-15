@@ -5,10 +5,11 @@ import SmartComposer from './components/SmartComposer';
 import ResultsPanel from './components/ResultsPanel';
 import GenerationPanel from './components/GenerationPanel';
 import PoetsBattlePage from './components/PoetsBattlePage';
+import VisionPoemPage from './components/VisionPoemPage';
 import type { CheckResult, PoemForm } from '@poetry/core';
 
 export default function App() {
-  const [view, setView] = useState<'composer' | 'battle'>('composer');
+  const [view, setView] = useState<'composer' | 'battle' | 'vision'>('composer');
   const [inputText, setInputText] = useState<string>(TEMPLATES[0].content);
   const [checkResult, setCheckResult] = useState<CheckResult | null>(null);
   const [genRequest, setGenRequest] = useState<{ text: string; form: PoemForm } | null>(null);
@@ -66,11 +67,19 @@ export default function App() {
         >
           诗人大比拼
         </button>
+        <button
+          className={`toggle-btn ${view === 'vision' ? 'active' : ''}`}
+          onClick={() => setView('vision')}
+        >
+          看图赋诗 (Demo 5)
+        </button>
       </div>
 
       <main className="composer-flow">
         {view === 'battle' ? (
           <PoetsBattlePage />
+        ) : view === 'vision' ? (
+          <VisionPoemPage />
         ) : (
           <>
             <SmartComposer

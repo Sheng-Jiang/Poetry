@@ -3,20 +3,26 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "main": "dist/server.js",
   "scripts": {
-    "build": "tsc",
+    "build:core": "esbuild ../../packages/core/src/index.ts --bundle --format=esm --outfile=src/lib/core-bundle.js",
+    "build": "npm run build:core && tsc && npm run build:server",
+    "build:server": "esbuild src/server.ts --bundle --platform=node --target=node20 --format=esm --packages=external --outfile=dist/server.js",
     "start": "func start",
-    "typecheck": "tsc --noEmit"
+    "start:server": "node dist/server.js",
+    "typecheck": "npm run build:core && tsc --noEmit"
   },
   "dependencies": {
     "@azure/functions": "^4.6.0",
     "@azure/identity": "^4.6.0",
     "@azure/search-documents": "^12.1.0",
+    "@azure/service-bus": "^7.9.5",
     "openai": "^4.82.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
-    "typescript": "~5.7.0",
-    "azure-functions-core-tools": "^4.0.0"
+    "azure-functions-core-tools": "^4.0.0",
+    "esbuild": "^0.28.2",
+    "typescript": "~5.7.0"
   }
 }

@@ -32,7 +32,11 @@ function getDeployment(envVar = 'AZURE_OPENAI_DEPLOYMENT'): string {
   return d;
 }
 
-function getClient(): AzureOpenAI {
+export function getAzureOpenAIClient(): AzureOpenAI {
+  return getClient();
+}
+
+export function getClient(): AzureOpenAI {
   if (clientInstance) return clientInstance;
 
   const apiKey = process.env.AZURE_OPENAI_API_KEY;
