@@ -1,9 +1,11 @@
 import { checkPoem, extractPoem } from '@poetry/core';
 import type { PoemForm, PoemReference } from '@poetry/core';
 import { buildGeneratePrompt, buildCorrectionPrompt } from './prompts';
-import { POETS, type PoetConfig } from './poets';
+import { POETS, assignAzureModels, type PoetConfig } from './poets';
 
 const API_BASE = '/api';
+
+export type BattleProvider = 'gemini' | 'hunyuan' | string;
 
 export interface PoetState {
   poetId: string;
@@ -21,7 +23,7 @@ export interface PoetResult {
   isFullyValid: boolean;
   errors: string[];
   rounds: number;
-  provider: 'gemini' | 'hunyuan';
+  provider: BattleProvider;
 }
 
 function clientId(): string {
@@ -54,13 +56,18 @@ async function retrieveSimilar(text: string, author: string, topK = 5): Promise<
 
 async function fetchStream(
   prompt: string,
-  provider: 'gemini' | 'hunyuan',
+  provider: BattleProvider,
   onChunk: (chunk: string) => void
 ): Promise<string> {
+  const isAzure = import.meta.env.VITE_AI_PROVIDER === 'azure';
+  const body = isAzure
+    ? { prompt, deployment: provider }
+    : { prompt, provider };
+
   const res = await fetch(`${API_BASE}/generate`, {
     method: 'POST',
     headers: proxyHeaders(),
-    body: JSON.stringify({ prompt, provider }),
+    body: JSON.stringify(body),
   });
   if (!res.ok || !res.body) {
     throw new Error(`生成失败: HTTP ${res.status}`);
@@ -100,11 +107,16 @@ async function fetchStream(
   return accumulated;
 }
 
-async function fetchComplete(prompt: string, provider: 'gemini' | 'hunyuan'): Promise<string> {
+async function fetchComplete(prompt: string, provider: BattleProvider): Promise<string> {
+  const isAzure = import.meta.env.VITE_AI_PROVIDER === 'azure';
+  const body = isAzure
+    ? { prompt, deployment: provider }
+    : { prompt, provider };
+
   const res = await fetch(`${API_BASE}/complete`, {
     method: 'POST',
     headers: proxyHeaders(),
-    body: JSON.stringify({ prompt, provider }),
+    body: JSON.stringify(body),
   });
   if (!res.ok) {
     throw new Error(`修正失败: HTTP ${res.status}`);
@@ -151,7 +163,7 @@ async function logPoetGeneration(
 export async function runPoetGeneration(
   inputText: string,
   poetId: 'libai' | 'baijuyi' | 'liqingzhao' | 'sushi',
-  provider: 'gemini' | 'hunyuan',
+  provider: BattleProvider,
   form: PoemForm,
   onProgress: (state: PoetState) => void
 ): Promise<PoetResult> {
@@ -392,7 +404,10 @@ export async function runPoetGeneration(
 /**
  * Assigns providers to the poets by shuffling into a 2-2 split.
  */
-export function assignProviders(): Record<PoetConfig['id'], 'gemini' | 'hunyuan'> {
+export function assignProviders(): Record<PoetConfig['id'], BattleProvider> {
+  if (import.meta.env.VITE_AI_PROVIDER === 'azure') {
+    return assignAzureModels();
+  }
   const ids: PoetConfig['id'][] = ['libai', 'baijuyi', 'liqingzhao', 'sushi'];
   
   // Shuffle ids randomly
@@ -407,5 +422,5 @@ export function assignProviders(): Record<PoetConfig['id'], 'gemini' | 'hunyuan'
     [ids[1]]: 'gemini',
     [ids[2]]: 'hunyuan',
     [ids[3]]: 'hunyuan'
-  } as Record<PoetConfig['id'], 'gemini' | 'hunyuan'>;
+  } as Record<PoetConfig['id'], BattleProvider>;
 }

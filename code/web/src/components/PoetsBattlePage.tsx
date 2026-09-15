@@ -1,16 +1,29 @@
 import React, { useState } from 'react';
 import { FORM_LABELS } from '@poetry/core';
 import type { PoemForm } from '@poetry/core';
-import { POETS } from '../services/poets';
+import { POETS, AZURE_MODELS } from '../services/poets';
 import { runPoetGeneration, assignProviders } from '../services/poetsBattle';
-import type { PoetState } from '../services/poetsBattle';
+import type { PoetState, BattleProvider } from '../services/poetsBattle';
 import ShareButton from './ShareButton';
 import { renderPoetShareCard, renderBattleShareCard } from '../services/shareImage';
 
 interface CardState extends PoetState {
   isFlipped: boolean;
   shouldShake: boolean;
-  provider: 'gemini' | 'hunyuan' | null;
+  provider: BattleProvider | null;
+}
+
+function getProviderLabel(provider: BattleProvider | null): string {
+  if (!provider) return '';
+  if (provider === 'gemini') return 'Gemini';
+  if (provider === 'hunyuan') return '混元';
+  const match = AZURE_MODELS.find((m) => m.id === provider);
+  return match?.label ?? provider;
+}
+
+function getProviderClass(provider: BattleProvider | null): string {
+  if (!provider) return '';
+  return `provider-${provider.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
 }
 
 const INITIAL_STATES: Record<string, CardState> = {
@@ -210,8 +223,8 @@ const PoetsBattlePage: React.FC = () => {
                     <div className="poet-header">
                       <h3 className="poet-name Noto-Serif-SC">{poet.name}</h3>
                       {card.provider && (
-                        <span className={`provider-badge provider-${card.provider}`}>
-                          {card.provider === 'gemini' ? 'Gemini' : '混元'}
+                        <span className={`provider-badge ${getProviderClass(card.provider)}`}>
+                          {getProviderLabel(card.provider)}
                         </span>
                       )}
                     </div>
@@ -230,8 +243,8 @@ const PoetsBattlePage: React.FC = () => {
                   <div className="card-back-header">
                     <span className="poet-back-name Noto-Serif-SC">{poet.name} 吟作</span>
                     {card.provider && (
-                      <span className={`provider-badge provider-${card.provider}`}>
-                        {card.provider === 'gemini' ? 'Gemini' : '混元'}
+                      <span className={`provider-badge ${getProviderClass(card.provider)}`}>
+                        {getProviderLabel(card.provider)}
                       </span>
                     )}
                   </div>

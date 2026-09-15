@@ -1,0 +1,22 @@
+{
+  "name": "poetry-azure-api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "start": "func start",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@azure/functions": "^4.6.0",
+    "@azure/identity": "^4.6.0",
+    "@azure/search-documents": "^12.1.0",
+    "openai": "^4.82.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "~5.7.0",
+    "azure-functions-core-tools": "^4.0.0"
+  }
+}

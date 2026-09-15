@@ -33,8 +33,10 @@ interface AiProvider {
   logGeneration(payload: GenerationLogPayload): Promise<void>;
 }
 
-// 动态 import：让 Gemini SDK 单独成 chunk，不进首屏包（见上方接口注释）。
+// 动态 import：让各 provider 的 SDK 单独成 chunk，不进首屏包（见上方接口注释）。
+// VITE_AI_PROVIDER=azure 时加载 azureService，否则默认 geminiService。
 function load(): Promise<AiProvider> {
+  if (import.meta.env.VITE_AI_PROVIDER === 'azure') return import('./azureService');
   return import('./geminiService');
 }
 

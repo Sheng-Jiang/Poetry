@@ -1738,6 +1738,19 @@ footer a:hover {
   color: #fbbf24;
 }
 
+.provider-gpt-4o {
+  background: rgba(16, 185, 129, 0.15);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  color: #34d399;
+}
+
+.provider-gpt-4-1-mini,
+.provider-gpt-4o-mini {
+  background: rgba(139, 92, 246, 0.15);
+  border: 1px solid rgba(139, 92, 246, 0.3);
+  color: #a78bfa;
+}
+
 /* Back Side Elements */
 .card-back-header {
   display: flex;

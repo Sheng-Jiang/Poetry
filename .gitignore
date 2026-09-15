@@ -32,3 +32,13 @@ cloudbase/kb/
 
 # Firebase deploy cache
 .firebase/
+
+# Azure Functions
+code/azure-api/local.settings.json
+code/azure-api/dist/
+code/azure-api/scripts/corpus_embedded.json
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
