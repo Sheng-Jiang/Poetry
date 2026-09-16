@@ -57,7 +57,7 @@ export default function App() {
 
       <div className="view-toggle-bar">
         <button
-          className={`toggle-btn ${view === 'demohub' ? 'active gold-highlight' : ''}`}
+          className={`toggle-btn gold-highlight ${view === 'demohub' ? 'active' : ''}`}
           onClick={() => setView('demohub')}
         >
           ✨ 教学演示中心 (Demo 1–6)

@@ -2292,10 +2292,23 @@ footer a:hover {
    Azure AI 教学演示工作台 (Demo Hub) 风格系统
    ═══════════════════════════════════════════════════════════════════ */
 
-.gold-highlight {
-  border-color: rgba(212, 175, 55, 0.6) !important;
-  color: var(--accent-gold) !important;
-  box-shadow: 0 0 16px rgba(212, 175, 55, 0.2);
+.toggle-btn.gold-highlight {
+  border-color: rgba(212, 175, 55, 0.45);
+  color: var(--accent-gold);
+}
+
+.toggle-btn.gold-highlight:hover {
+  border-color: var(--accent-gold);
+  background: rgba(212, 175, 55, 0.12);
+  color: #ffffff;
+}
+
+.toggle-btn.gold-highlight.active {
+  background: linear-gradient(135deg, #e4c280 0%, #c8a156 100%);
+  color: #0b0d10 !important;
+  font-weight: 700;
+  border-color: var(--accent-gold);
+  box-shadow: 0 0 20px rgba(212, 175, 55, 0.45);
 }
 
 .demo-hub-container {
