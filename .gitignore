@@ -42,3 +42,7 @@ code/azure-api/scripts/corpus_embedded.json
 __pycache__/
 *.pyc
 *.pyo
+
+# Docs & binary requirement files
+*.docx
+docs/*.docx

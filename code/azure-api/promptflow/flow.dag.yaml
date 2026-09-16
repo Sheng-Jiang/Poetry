@@ -1,0 +1,73 @@
+id: poetry_rag_flow
+name: Poetry RAG and Grounding Evaluation Flow
+inputs:
+  user_query:
+    type: string
+    default: "中秋月夜，孤舟远望"
+  style:
+    type: string
+    default: "七言绝句"
+  enable_rag:
+    type: bool
+    default: true
+  enable_few_shot:
+    type: bool
+    default: true
+
+outputs:
+  poem:
+    type: string
+    reference: ${llm_generate.output}
+  groundedness_score:
+    type: int
+    reference: ${evaluate_grounding.output.groundedness}
+  metric_compliance:
+    type: int
+    reference: ${evaluate_grounding.output.metric_compliance}
+  evaluation_summary:
+    type: string
+    reference: ${evaluate_grounding.output.summary}
+
+nodes:
+- name: retrieve_corpus
+  type: python
+  source:
+    type: code
+    path: retrieve.py
+  inputs:
+    query: ${inputs.user_query}
+    enable_rag: ${inputs.enable_rag}
+
+- name: format_prompt
+  type: python
+  source:
+    type: code
+    path: format_prompt.py
+  inputs:
+    query: ${inputs.user_query}
+    style: ${inputs.style}
+    passages: ${retrieve_corpus.output}
+    few_shot: ${inputs.enable_few_shot}
+
+- name: llm_generate
+  type: llm
+  source:
+    type: code
+    path: prompt.jinja2
+  inputs:
+    deployment_name: gpt-4o
+    temperature: 0.6
+    max_tokens: 150
+    prompt_text: ${format_prompt.output}
+  connection: Default_AzureOpenAI
+  api: chat
+
+- name: evaluate_grounding
+  type: python
+  source:
+    type: code
+    path: evaluate.py
+  inputs:
+    poem: ${llm_generate.output}
+    passages: ${retrieve_corpus.output}
+    enable_rag: ${inputs.enable_rag}

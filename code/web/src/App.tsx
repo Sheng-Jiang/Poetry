@@ -6,10 +6,11 @@ import ResultsPanel from './components/ResultsPanel';
 import GenerationPanel from './components/GenerationPanel';
 import PoetsBattlePage from './components/PoetsBattlePage';
 import VisionPoemPage from './components/VisionPoemPage';
+import DemoHub from './components/DemoHub/DemoHub';
 import type { CheckResult, PoemForm } from '@poetry/core';
 
 export default function App() {
-  const [view, setView] = useState<'composer' | 'battle' | 'vision'>('composer');
+  const [view, setView] = useState<'composer' | 'battle' | 'vision' | 'demohub'>('demohub');
   const [inputText, setInputText] = useState<string>(TEMPLATES[0].content);
   const [checkResult, setCheckResult] = useState<CheckResult | null>(null);
   const [genRequest, setGenRequest] = useState<{ text: string; form: PoemForm } | null>(null);
@@ -56,6 +57,12 @@ export default function App() {
 
       <div className="view-toggle-bar">
         <button
+          className={`toggle-btn ${view === 'demohub' ? 'active gold-highlight' : ''}`}
+          onClick={() => setView('demohub')}
+        >
+          ✨ 教学演示中心 (Demo 1–6)
+        </button>
+        <button
           className={`toggle-btn ${view === 'composer' ? 'active' : ''}`}
           onClick={() => setView('composer')}
         >
@@ -67,16 +74,12 @@ export default function App() {
         >
           诗人大比拼
         </button>
-        <button
-          className={`toggle-btn ${view === 'vision' ? 'active' : ''}`}
-          onClick={() => setView('vision')}
-        >
-          看图赋诗 (Demo 5)
-        </button>
       </div>
 
       <main className="composer-flow">
-        {view === 'battle' ? (
+        {view === 'demohub' ? (
+          <DemoHub />
+        ) : view === 'battle' ? (
           <PoetsBattlePage />
         ) : view === 'vision' ? (
           <VisionPoemPage />
