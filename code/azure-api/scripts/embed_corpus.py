@@ -18,6 +18,7 @@
 环境变量全部从 .env 或 shell 读取，不硬编码资源名。
 """
 
+import argparse
 import hashlib
 import json
 import os
@@ -25,6 +26,10 @@ import re
 import sys
 import time
 from typing import Any
+
+class HttpNotFound(Exception):
+    """用于标识预期的分片超出范围（HTTP 404）"""
+    pass
 
 import opencc
 import requests
@@ -128,19 +133,25 @@ def pick(items: list, k: int) -> list:
 
 
 def fetch_json(url: str, label: str, retries: int = 4) -> list:
-    """带重试的 JSON 下载。"""
+    """带重试的 JSON 下载。区分 404 与偶发网络异常。"""
+    last_err = None
     for attempt in range(1, retries + 1):
         try:
             resp = requests.get(url, timeout=30)
+            if resp.status_code == 404:
+                raise HttpNotFound(f"404 Not Found: {url}")
             if resp.ok:
                 return resp.json()
             if attempt == retries:
-                raise RuntimeError(f"HTTP {resp.status_code}")
+                raise RuntimeError(f"HTTP {resp.status_code} 下载失败: {url}")
+        except HttpNotFound:
+            raise
         except Exception as e:
+            last_err = e
             if attempt == retries:
                 raise RuntimeError(f"下载失败 {label}: {e}") from e
         time.sleep(1.5 * attempt)
-    raise RuntimeError(f"下载失败 {label}")
+    raise RuntimeError(f"下载失败 {label}: {last_err}")
 
 
 def to_body(poem: dict) -> str:
@@ -204,8 +215,12 @@ def collect_corpus() -> list[dict]:
             url = f"{src['base']}{idx}.json"
             try:
                 poems = fetch_json(url, f"{src['name']} {idx}")
-            except RuntimeError:
-                break  # 超出范围
+            except HttpNotFound:
+                break  # 预期内的超出分片范围
+            except Exception as err:
+                raise RuntimeError(
+                    f"{src['name']} shard {idx} 下载失败，未生成完整语料: {err}"
+                ) from err
             for poem in poems:
                 author = to_simplified(poem.get("author", "")).strip()
                 if author not in pool:
@@ -272,6 +287,16 @@ def collect_corpus() -> list[dict]:
 
     units = list(by_id.values())
     print(f"\n总计 {len(units)} 条语料")
+
+    # 完整性校验与断言：避免因网络中断生成残缺语料
+    for author in ["李白", "白居易", "苏轼", "李清照"]:
+        author_units = [u for u in units if u["author"] == author]
+        if not author_units:
+            raise AssertionError(f"语料异常：缺少出场诗人 {author} 的语料")
+
+    if len(units) < 2000:
+        raise AssertionError(f"语料切片总数过低 ({len(units)} < 2000)，可能由于下载中断导致")
+
     return units
 
 
@@ -321,8 +346,8 @@ def compute_embeddings(units: list[dict]) -> list[dict]:
 
 # ─── Azure AI Search 索引创建与灌入 ─────────────────────────────
 
-def create_or_update_index():
-    """创建/更新 Azure AI Search 索引。"""
+def create_or_update_index(recreate: bool = False):
+    """创建/更新 Azure AI Search 索引。若 recreate 为 True 则先删除再重建。"""
     endpoint = os.environ.get("AZURE_SEARCH_ENDPOINT")
     api_key = os.environ.get("AZURE_SEARCH_API_KEY")
     index_name = os.environ.get("AZURE_SEARCH_INDEX_NAME", "poetry-corpus")
@@ -331,6 +356,13 @@ def create_or_update_index():
         raise RuntimeError("请设置 AZURE_SEARCH_ENDPOINT 和 AZURE_SEARCH_API_KEY")
 
     index_client = SearchIndexClient(endpoint, AzureKeyCredential(api_key))
+
+    if recreate:
+        try:
+            index_client.delete_index(index_name)
+            print(f"旧索引 '{index_name}' 已删除（--recreate-index）")
+        except Exception as e:
+            print(f"删除旧索引提示: {e}")
 
     fields = [
         SimpleField(name="id", type=SearchFieldDataType.String, key=True),
@@ -378,8 +410,8 @@ def create_or_update_index():
     return index_name
 
 
-def upload_to_search(units: list[dict], index_name: str):
-    """将带 embedding 的语料上传到 AI Search。"""
+def upload_to_search(units: list[dict], index_name: str, clean_stale: bool = True):
+    """将带 embedding 的语料上传到 AI Search，并清理过时文档确保全量替换等幂。"""
     endpoint = os.environ.get("AZURE_SEARCH_ENDPOINT")
     api_key = os.environ.get("AZURE_SEARCH_API_KEY")
 
@@ -387,6 +419,30 @@ def upload_to_search(units: list[dict], index_name: str):
         raise RuntimeError("请设置 AZURE_SEARCH_ENDPOINT 和 AZURE_SEARCH_API_KEY")
 
     client = SearchClient(endpoint, index_name, AzureKeyCredential(api_key))
+
+    new_ids = {u["id"] for u in units}
+
+    # 清理已存在于索引但不在新语料中的陈旧文档
+    if clean_stale:
+        print("正在检索 AI Search 中的现有文档以清理陈旧数据...")
+        try:
+            existing_ids = set()
+            results = client.search(search_text="*", select=["id"])
+            for doc in results:
+                existing_ids.add(doc["id"])
+            stale_ids = existing_ids - new_ids
+            if stale_ids:
+                print(f"发现 {len(stale_ids)} 条陈旧文档，正在从索引中删除...")
+                stale_list = list(stale_ids)
+                delete_batch_size = 500
+                for i in range(0, len(stale_list), delete_batch_size):
+                    batch = [{"id": sid} for sid in stale_list[i : i + delete_batch_size]]
+                    client.delete_documents(batch)
+                print(f"已清理 {len(stale_ids)} 条陈旧文档")
+            else:
+                print("未发现陈旧文档，索引保持干净")
+        except Exception as e:
+            print(f"查询/清理现有文档提示: {e}（若首次创建索引属正常现象）")
 
     # 分批上传（AI Search 每批最多 1000 文档）
     batch_size = 500
@@ -419,7 +475,8 @@ def save_corpus_json(units: list[dict], path: str):
     serializable = []
     for u in units:
         item = {k: v for k, v in u.items() if k != "embedding"}
-        item["embedding"] = u["embedding"] if isinstance(u["embedding"], list) else u["embedding"].tolist()
+        if "embedding" in u:
+            item["embedding"] = u["embedding"] if isinstance(u["embedding"], list) else u["embedding"].tolist()
         serializable.append(item)
 
     with open(path, "w", encoding="utf-8") as f:
@@ -430,21 +487,34 @@ def save_corpus_json(units: list[dict], path: str):
 # ─── 入口 ────────────────────────────────────────────────────────
 
 def main():
+    parser = argparse.ArgumentParser(description="语料收集、Embedding重算与Azure AI Search灌入")
+    parser.add_argument("--collect-only", action="store_true", help="仅收集并验证语料数据，不调用云端Embedding与上传")
+    parser.add_argument("--dry-run", action="store_true", help="收集语料并显示统计信息后退出")
+    parser.add_argument("--recreate-index", action="store_true", help="在上传前删除并重新创建AI Search索引")
+    args = parser.parse_args()
+
     print("=== 语料收集 ===")
     units = collect_corpus()
+
+    json_path = os.path.join(os.path.dirname(__file__), "corpus.json")
+    save_corpus_json(units, json_path)
+
+    if args.collect_only or args.dry_run:
+        print(f"\n[OK] 语料收集与校验成功，共 {len(units)} 条。已保存到 {json_path}")
+        return
 
     print("\n=== 计算 Embedding ===")
     embedded = compute_embeddings(units)
 
     print("\n=== 创建/更新 AI Search 索引 ===")
-    index_name = create_or_update_index()
+    index_name = create_or_update_index(recreate=args.recreate_index)
 
     print("\n=== 上传到 AI Search ===")
-    upload_to_search(embedded, index_name)
+    upload_to_search(embedded, index_name, clean_stale=True)
 
     # 保存 JSON 供其他装载脚本使用
-    json_path = os.path.join(os.path.dirname(__file__), "corpus_embedded.json")
-    save_corpus_json(embedded, json_path)
+    embedded_json_path = os.path.join(os.path.dirname(__file__), "corpus_embedded.json")
+    save_corpus_json(embedded, embedded_json_path)
 
     print("\n=== 完成 ===")
 

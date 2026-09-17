@@ -10,6 +10,9 @@
     "build:server": "esbuild src/server.ts --bundle --platform=node --target=node20 --format=esm --packages=external --outfile=dist/server.js",
     "start": "func start",
     "start:server": "node dist/server.js",
+    "test:security": "tsx test/test_deployment_security.ts",
+    "test:parity": "python3 test/test_corpus_parity.py",
+    "test": "npm run test:security && npm run test:parity",
     "typecheck": "npm run build:core && tsc --noEmit"
   },
   "dependencies": {

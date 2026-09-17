@@ -25,6 +25,7 @@ import {
   streamWithDeployment,
   embed,
   getAzureOpenAIClient,
+  resolveDeployment,
 } from './lib/azure-openai.js';
 import { searchWithPreFilter, searchWithPostFilter } from './lib/ai-search.js';
 import { enqueueTask, startServiceBusReceiver } from './lib/serviceBus.js';
@@ -141,8 +142,14 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 400, { error: '缺少 prompt 字段' });
         return;
       }
-      const text = body.deployment
-        ? await completeWithDeployment(prompt, body.deployment)
+      const rawDeployment = body.deployment;
+      const resolvedDeployment = resolveDeployment(rawDeployment);
+      if (rawDeployment && !resolvedDeployment) {
+        sendJson(res, 400, { error: '不支持的模型部署' });
+        return;
+      }
+      const text = rawDeployment
+        ? await completeWithDeployment(prompt, resolvedDeployment!)
         : await aoaiComplete(prompt);
       sendJson(res, 200, { text });
     } catch (err) {
@@ -162,6 +169,13 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
+      const rawDeployment = body.deployment;
+      const resolvedDeployment = resolveDeployment(rawDeployment);
+      if (rawDeployment && !resolvedDeployment) {
+        sendJson(res, 400, { error: '不支持的模型部署' });
+        return;
+      }
+
       res.writeHead(200, {
         'Content-Type': 'text/event-stream',
         'Cache-Control': 'no-cache',
@@ -169,8 +183,8 @@ const server = http.createServer(async (req, res) => {
         'Access-Control-Allow-Origin': '*',
       });
 
-      const gen = body.deployment
-        ? streamWithDeployment(prompt, body.deployment)
+      const gen = rawDeployment
+        ? streamWithDeployment(prompt, resolvedDeployment!)
         : aoaiStream(prompt);
 
       for await (const text of gen) {
@@ -250,10 +264,16 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 400, { error: '缺少 prompt 字段' });
         return;
       }
+      const rawDeployment = body.deployment;
+      const resolvedDeployment = resolveDeployment(rawDeployment);
+      if (rawDeployment && !resolvedDeployment) {
+        sendJson(res, 400, { error: '不支持的模型部署' });
+        return;
+      }
       const { taskId, mode } = await enqueueTask({
         prompt: body.prompt,
         poet: body.poet,
-        deployment: body.deployment,
+        deployment: resolvedDeployment ?? undefined,
         form: body.form,
       });
       sendJson(res, 202, {

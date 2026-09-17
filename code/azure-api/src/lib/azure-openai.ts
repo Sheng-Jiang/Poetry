@@ -159,6 +159,65 @@ export async function embed(text: string): Promise<number[]> {
 }
 
 /**
+ * 允许调用的部署名称白名单。
+ *
+ * 防止客户端传入任意 deployment 探测内部资源或消耗未经允许的模型配额。
+ * 允许调用：
+ * 1. process.env.AZURE_OPENAI_DEPLOYMENT（默认 'gpt-4o'）
+ * 2. process.env.AZURE_POET_GPT4O_DEPLOYMENT
+ * 3. process.env.AZURE_POET_GPT41_MINI_DEPLOYMENT
+ * 4. 公开别名：'gpt-4o', 'gpt-4.1-mini'
+ */
+export function getAllowedDeployments(): Set<string> {
+  const allowed = new Set<string>();
+
+  const main = process.env.AZURE_OPENAI_DEPLOYMENT || 'gpt-4o';
+  allowed.add(main);
+
+  if (process.env.AZURE_POET_GPT4O_DEPLOYMENT) {
+    allowed.add(process.env.AZURE_POET_GPT4O_DEPLOYMENT);
+  }
+  if (process.env.AZURE_POET_GPT41_MINI_DEPLOYMENT) {
+    allowed.add(process.env.AZURE_POET_GPT41_MINI_DEPLOYMENT);
+  }
+
+  allowed.add('gpt-4o');
+  allowed.add('gpt-4.1-mini');
+
+  return allowed;
+}
+
+/**
+ * 将客户端传入的模型标识/部署名解析为服务端合法的真实部署名。
+ * 若指定了未经授权的部署名，返回 null。
+ */
+export function resolveDeployment(requested?: string): string | null {
+  if (!requested || !requested.trim()) {
+    return process.env.AZURE_OPENAI_DEPLOYMENT || 'gpt-4o';
+  }
+
+  const clean = requested.trim();
+  const allowed = getAllowedDeployments();
+
+  if (!allowed.has(clean)) {
+    return null;
+  }
+
+  if (clean === 'gpt-4o') {
+    return (
+      process.env.AZURE_POET_GPT4O_DEPLOYMENT ||
+      process.env.AZURE_OPENAI_DEPLOYMENT ||
+      'gpt-4o'
+    );
+  }
+  if (clean === 'gpt-4.1-mini') {
+    return process.env.AZURE_POET_GPT41_MINI_DEPLOYMENT || 'gpt-4.1-mini';
+  }
+
+  return clean;
+}
+
+/**
  * Complete with a specific deployment name (for poet routing).
  * Used by the generate/complete functions when the client specifies a deployment.
  */
@@ -166,12 +225,16 @@ export async function completeWithDeployment(
   prompt: string,
   deployment: string
 ): Promise<string> {
+  const resolved = resolveDeployment(deployment);
+  if (!resolved) {
+    throw new Error(`不支持的模型部署: ${deployment}`);
+  }
   const client = getClient();
 
   return withRetry(async () => {
     const res = await client.chat.completions.create(
       {
-        model: deployment,
+        model: resolved,
         messages: [{ role: 'user', content: prompt }],
       },
       { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }
@@ -185,12 +248,16 @@ export async function* streamWithDeployment(
   prompt: string,
   deployment: string
 ): AsyncGenerator<string> {
+  const resolved = resolveDeployment(deployment);
+  if (!resolved) {
+    throw new Error(`不支持的模型部署: ${deployment}`);
+  }
   const client = getClient();
 
   const response = await withRetry(async () => {
     return client.chat.completions.create(
       {
-        model: deployment,
+        model: resolved,
         messages: [{ role: 'user', content: prompt }],
         stream: true,
       },

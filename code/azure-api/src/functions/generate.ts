@@ -6,7 +6,7 @@
  */
 
 import { app, type HttpRequest, type HttpResponseInit, type InvocationContext } from '@azure/functions';
-import { stream as aoaiStream, streamWithDeployment } from '../lib/azure-openai.js';
+import { stream as aoaiStream, streamWithDeployment, resolveDeployment } from '../lib/azure-openai.js';
 
 app.http('generate', {
   methods: ['POST'],
@@ -19,15 +19,19 @@ app.http('generate', {
       return { status: 400, jsonBody: { error: '缺少 prompt' } };
     }
 
-    // 支持客户端指定部署名（四诗人路由）
-    const deployment = body?.deployment;
+    // 支持客户端指定部署名（四诗人路由），校验白名单并解析别名
+    const rawDeployment = body?.deployment;
+    const resolvedDeployment = resolveDeployment(rawDeployment);
+    if (rawDeployment && !resolvedDeployment) {
+      return { status: 400, jsonBody: { error: '不支持的模型部署' } };
+    }
 
     const encoder = new TextEncoder();
     const readable = new ReadableStream({
       async start(controller) {
         try {
-          const gen = deployment
-            ? streamWithDeployment(prompt, deployment)
+          const gen = rawDeployment
+            ? streamWithDeployment(prompt, resolvedDeployment!)
             : aoaiStream(prompt);
 
           for await (const text of gen) {
