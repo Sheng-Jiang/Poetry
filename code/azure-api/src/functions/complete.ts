@@ -7,7 +7,7 @@ import { app, type HttpRequest, type HttpResponseInit, type InvocationContext } 
 import { complete as aoaiComplete, completeWithDeployment, resolveDeployment } from '../lib/azure-openai.js';
 
 async function handleComplete(req: HttpRequest, _context: InvocationContext): Promise<HttpResponseInit> {
-  const body = (await req.json()) as { prompt?: string; deployment?: string };
+  const body = (await req.json()) as { prompt?: unknown; deployment?: unknown };
   const prompt = body?.prompt;
   if (typeof prompt !== 'string' || !prompt.trim()) {
     return { status: 400, jsonBody: { error: '缺少 prompt' } };
@@ -15,12 +15,12 @@ async function handleComplete(req: HttpRequest, _context: InvocationContext): Pr
 
   const rawDeployment = body?.deployment;
   const resolvedDeployment = resolveDeployment(rawDeployment);
-  if (rawDeployment && !resolvedDeployment) {
+  if (rawDeployment !== undefined && rawDeployment !== null && !resolvedDeployment) {
     return { status: 400, jsonBody: { error: '不支持的模型部署' } };
   }
 
   try {
-    const text = rawDeployment
+    const text = rawDeployment !== undefined && rawDeployment !== null
       ? await completeWithDeployment(prompt, resolvedDeployment!)
       : await aoaiComplete(prompt);
     return { jsonBody: { text } };

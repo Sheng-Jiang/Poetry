@@ -13,7 +13,7 @@ app.http('generate', {
   authLevel: 'anonymous',
   route: 'api/generate',
   handler: async (req: HttpRequest, _context: InvocationContext): Promise<HttpResponseInit> => {
-    const body = (await req.json()) as { prompt?: string; deployment?: string };
+    const body = (await req.json()) as { prompt?: unknown; deployment?: unknown };
     const prompt = body?.prompt;
     if (typeof prompt !== 'string' || !prompt.trim()) {
       return { status: 400, jsonBody: { error: '缺少 prompt' } };
@@ -22,7 +22,7 @@ app.http('generate', {
     // 支持客户端指定部署名（四诗人路由），校验白名单并解析别名
     const rawDeployment = body?.deployment;
     const resolvedDeployment = resolveDeployment(rawDeployment);
-    if (rawDeployment && !resolvedDeployment) {
+    if (rawDeployment !== undefined && rawDeployment !== null && !resolvedDeployment) {
       return { status: 400, jsonBody: { error: '不支持的模型部署' } };
     }
 
@@ -30,7 +30,7 @@ app.http('generate', {
     const readable = new ReadableStream({
       async start(controller) {
         try {
-          const gen = rawDeployment
+          const gen = rawDeployment !== undefined && rawDeployment !== null
             ? streamWithDeployment(prompt, resolvedDeployment!)
             : aoaiStream(prompt);
 

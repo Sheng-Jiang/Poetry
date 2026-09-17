@@ -189,14 +189,23 @@ export function getAllowedDeployments(): Set<string> {
 
 /**
  * 将客户端传入的模型标识/部署名解析为服务端合法的真实部署名。
- * 若指定了未经授权的部署名，返回 null。
+ * 入参类型为 unknown 以防御非字符串输入（如数字、对象等畸形 JSON）。
+ * 若未提供或为 null/undefined，返回默认部署；若提供了未授权、非字符串或畸形输入，返回 null。
  */
-export function resolveDeployment(requested?: string): string | null {
-  if (!requested || !requested.trim()) {
+export function resolveDeployment(requested?: unknown): string | null {
+  if (requested === undefined || requested === null) {
     return process.env.AZURE_OPENAI_DEPLOYMENT || 'gpt-4o';
   }
 
+  if (typeof requested !== 'string') {
+    return null;
+  }
+
   const clean = requested.trim();
+  if (!clean || clean.length > 64) {
+    return null;
+  }
+
   const allowed = getAllowedDeployments();
 
   if (!allowed.has(clean)) {

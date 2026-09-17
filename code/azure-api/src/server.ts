@@ -144,11 +144,11 @@ const server = http.createServer(async (req, res) => {
       }
       const rawDeployment = body.deployment;
       const resolvedDeployment = resolveDeployment(rawDeployment);
-      if (rawDeployment && !resolvedDeployment) {
+      if (rawDeployment !== undefined && rawDeployment !== null && !resolvedDeployment) {
         sendJson(res, 400, { error: '不支持的模型部署' });
         return;
       }
-      const text = rawDeployment
+      const text = rawDeployment !== undefined && rawDeployment !== null
         ? await completeWithDeployment(prompt, resolvedDeployment!)
         : await aoaiComplete(prompt);
       sendJson(res, 200, { text });
@@ -171,7 +171,7 @@ const server = http.createServer(async (req, res) => {
 
       const rawDeployment = body.deployment;
       const resolvedDeployment = resolveDeployment(rawDeployment);
-      if (rawDeployment && !resolvedDeployment) {
+      if (rawDeployment !== undefined && rawDeployment !== null && !resolvedDeployment) {
         sendJson(res, 400, { error: '不支持的模型部署' });
         return;
       }
@@ -183,7 +183,7 @@ const server = http.createServer(async (req, res) => {
         'Access-Control-Allow-Origin': '*',
       });
 
-      const gen = rawDeployment
+      const gen = rawDeployment !== undefined && rawDeployment !== null
         ? streamWithDeployment(prompt, resolvedDeployment!)
         : aoaiStream(prompt);
 
@@ -266,15 +266,15 @@ const server = http.createServer(async (req, res) => {
       }
       const rawDeployment = body.deployment;
       const resolvedDeployment = resolveDeployment(rawDeployment);
-      if (rawDeployment && !resolvedDeployment) {
+      if (rawDeployment !== undefined && rawDeployment !== null && !resolvedDeployment) {
         sendJson(res, 400, { error: '不支持的模型部署' });
         return;
       }
       const { taskId, mode } = await enqueueTask({
         prompt: body.prompt,
-        poet: body.poet,
+        poet: typeof body.poet === 'string' ? body.poet : undefined,
         deployment: resolvedDeployment ?? undefined,
-        form: body.form,
+        form: typeof body.form === 'string' ? body.form : undefined,
       });
       sendJson(res, 202, {
         taskId,

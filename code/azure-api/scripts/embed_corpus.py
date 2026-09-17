@@ -49,6 +49,7 @@ def _load_local_settings():
 
 _load_local_settings()
 from azure.core.credentials import AzureKeyCredential
+from azure.core.exceptions import ResourceNotFoundError
 from azure.search.documents import SearchClient
 from azure.search.documents.indexes import SearchIndexClient
 from azure.search.documents.indexes.models import (
@@ -361,8 +362,10 @@ def create_or_update_index(recreate: bool = False):
         try:
             index_client.delete_index(index_name)
             print(f"旧索引 '{index_name}' 已删除（--recreate-index）")
+        except ResourceNotFoundError:
+            print(f"旧索引 '{index_name}' 不存在，将直接创建（--recreate-index）")
         except Exception as e:
-            print(f"删除旧索引提示: {e}")
+            raise RuntimeError(f"删除旧索引 '{index_name}' 失败: {e}") from e
 
     fields = [
         SimpleField(name="id", type=SearchFieldDataType.String, key=True),
@@ -441,8 +444,12 @@ def upload_to_search(units: list[dict], index_name: str, clean_stale: bool = Tru
                 print(f"已清理 {len(stale_ids)} 条陈旧文档")
             else:
                 print("未发现陈旧文档，索引保持干净")
+        except ResourceNotFoundError:
+            print(f"索引 '{index_name}' 尚无文档或正在初始化，跳过陈旧文档清理")
         except Exception as e:
-            print(f"查询/清理现有文档提示: {e}（若首次创建索引属正常现象）")
+            raise RuntimeError(
+                f"无法完成 Azure AI Search 陈旧文档清理，已中止上传: {e}"
+            ) from e
 
     # 分批上传（AI Search 每批最多 1000 文档）
     batch_size = 500

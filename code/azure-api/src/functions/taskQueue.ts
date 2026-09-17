@@ -18,10 +18,10 @@ app.http('task-submit', {
   handler: async (req: HttpRequest, _context: InvocationContext): Promise<HttpResponseInit> => {
     try {
       const body = (await req.json()) as {
-        prompt?: string;
-        poet?: string;
-        deployment?: string;
-        form?: string;
+        prompt?: unknown;
+        poet?: unknown;
+        deployment?: unknown;
+        form?: unknown;
       };
 
       const prompt = body?.prompt;
@@ -31,15 +31,15 @@ app.http('task-submit', {
 
       const rawDeployment = body?.deployment;
       const resolvedDeployment = resolveDeployment(rawDeployment);
-      if (rawDeployment && !resolvedDeployment) {
+      if (rawDeployment !== undefined && rawDeployment !== null && !resolvedDeployment) {
         return { status: 400, jsonBody: { error: '不支持的模型部署' } };
       }
 
       const { taskId, mode } = await enqueueTask({
         prompt,
-        poet: body.poet,
+        poet: typeof body.poet === 'string' ? body.poet : undefined,
         deployment: resolvedDeployment ?? undefined,
-        form: body.form,
+        form: typeof body.form === 'string' ? body.form : undefined,
       });
 
       // 遵循 REST 规范返回 202 Accepted，并给出查询 status 的 URL
