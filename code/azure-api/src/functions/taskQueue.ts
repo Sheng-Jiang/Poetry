@@ -9,6 +9,7 @@
 import { app, type HttpRequest, type HttpResponseInit, type InvocationContext } from '@azure/functions';
 import { enqueueTask } from '../lib/serviceBus.js';
 import { getTask, listRecentTasks } from '../lib/taskStore.js';
+import { resolveDeployment } from '../lib/azure-openai.js';
 
 app.http('task-submit', {
   methods: ['POST'],
@@ -28,10 +29,16 @@ app.http('task-submit', {
         return { status: 400, jsonBody: { error: '缺少 prompt 字段' } };
       }
 
+      const rawDeployment = body?.deployment;
+      const resolvedDeployment = resolveDeployment(rawDeployment);
+      if (rawDeployment && !resolvedDeployment) {
+        return { status: 400, jsonBody: { error: '不支持的模型部署' } };
+      }
+
       const { taskId, mode } = await enqueueTask({
         prompt,
         poet: body.poet,
-        deployment: body.deployment,
+        deployment: resolvedDeployment ?? undefined,
         form: body.form,
       });
 

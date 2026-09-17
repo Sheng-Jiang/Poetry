@@ -132,19 +132,28 @@ Azure 版必须保住的三点：
 
 ---
 
-## 5. 交付物清单
+## 5. 交付物清单与完成状态
 
-| 交付物 | 位置 |
-|---|---|
-| Azure provider | `code/web/src/services/azureService.ts` |
-| Functions（中继 + 队列 worker） | `code/azure-api/` |
-| 向量库装载脚本（Python） | `code/azure-api/scripts/` |
-| Dockerfile | 仓库根 |
-| 三层检索对比脚本（带每层命中/耗时输出） | `code/azure-api/scripts/three_tier_query.py` |
-| 设计文档（检索层两种过滤路径） | `docs/design/2026-09-<dd>-azure-retrieval-design.md` |
-| 部署与课堂操作说明 | `docs/deployment/AZURE.md` |
+| 交付物 | 位置 | 状态 | 对应演示 |
+|---|---|---|---|
+| Azure provider | `code/web/src/services/azureService.ts` | ✅ 已就绪 | Demo 1, Demo 2, Demo 4 |
+| Functions（中继 + 队列 worker） | `code/azure-api/src/functions/` | ✅ 已就绪 | Demo 1, Demo 2, Demo 3 |
+| 容器单入口服务 (ACA Runtime) | `code/azure-api/src/server.ts` | ✅ 已就绪 | Demo 3 步骤 1–2 |
+| 向量库装载脚本（Python） | `code/azure-api/scripts/embed_corpus.py` 等 | ✅ 已就绪 | Demo 1, Demo 4 |
+| 语料跨语言对齐校验套件 | `code/azure-api/test/test_corpus_parity.py` | ✅ 已就绪 | 自动化回归测试 |
+| Dockerfile 多阶段构建 | `Dockerfile`, `.dockerignore` | ✅ 已就绪 | Demo 3 步骤 1 |
+| 三层检索对比脚本（带每层命中/耗时） | `code/azure-api/scripts/three_tier_query.py` | ✅ 已就绪 | Demo 4 步骤 1–4 |
+| 异步削峰队列与 Worker | `code/azure-api/src/lib/serviceBus.ts`, `taskWorker.ts` | ✅ 已就绪 | Demo 3 步骤 3–5 |
+| 照片多模态赋诗与内容安全 | `code/azure-api/src/functions/visionPoem.ts`, `code/web/src/components/VisionPoemPage.tsx` | ✅ 已就绪 | Demo 5 步骤 1–2 |
+| 古籍书影 Document Intelligence 管线 | `code/azure-api/scripts/ancient_book_pipeline.py` | ✅ 已就绪 | Demo 5 步骤 3–5 |
+| Key Vault 零明文密钥演示 | `code/azure-api/scripts/keyvault_demo.py` | ✅ 已就绪 | Demo 6 步骤 1 |
+| OpenTelemetry 分布式追踪与 KQL 脚本 | `code/azure-api/scripts/otel_demo.py` | ✅ 已就绪 | Demo 6 步骤 2–4 |
+| 课堂演练主控台 (Demo Hub) | `code/web/src/components/DemoHub/` | ✅ 已就绪 | 讲师现场一键演示 |
+| 设计文档（检索层预过滤与后过滤对比） | `docs/design/2026-09-15-azure-retrieval-design.md` | ✅ 已就绪 | Demo 4 架构设计 |
+| 部署指南与速查手册 | `docs/deployment/AZURE.md`, `DEPLOY-AZURE.md` | ✅ 已就绪 | 部署与运维参考 |
+| 讲师演示剧本 (Demo Playbook) | `docs/course/DEMO-PLAYBOOK.md` | ✅ 已就绪 | 6 大 Demo 现场逐字稿 |
 
-**三层检索脚本是 Demo 4 的核心道具**：终端输出要直接显示每层的命中/未命中与响应时间，第一次查询与第二次查询的差距要一眼可见。
+**三层检索脚本是 Demo 4 的核心道具**：终端输出直接显示每层的命中/未命中与响应时间，第一次查询与第二次查询的差距一眼可见。
 
 ---
 

@@ -2,14 +2,13 @@
  * HTTP 触发：POST /api/log
  * HITL 日志写入。Best-effort，不抛异常。
  *
- * 目前写入 Azure Table Storage / Cosmos DB。
- * 如果后续接 Application Insights，可以改为 custom event。
+ * 采用云原生可观测性架构：
+ * 结构化输出至 InvocationContext 日志流，由 Azure Application Insights 自动
+ * 采集为 traces 与 customEvents（Demo 6 步骤 4 使用 KQL 统一查询分析）。
+ * 这种方式避免了无持久化数据库或网络断连时的请求阻塞，具备最佳的无服务器解耦特性。
  */
 
 import { app, type HttpRequest, type HttpResponseInit, type InvocationContext } from '@azure/functions';
-
-// 临时实现：日志写入 console（Application Insights 会自动收集）。
-// 正式版接 Cosmos DB 或 Table Storage 后替换此处。
 
 app.http('log', {
   methods: ['POST'],

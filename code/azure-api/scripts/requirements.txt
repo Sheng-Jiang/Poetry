@@ -7,3 +7,5 @@ redis>=5.2.0
 numpy>=2.0.0
 opencc-python-reimplemented>=0.1.7
 tqdm>=4.67.0
+requests>=2.32.0
+azure-keyvault-secrets>=4.8.0
