@@ -136,6 +136,21 @@ rewrite (`/api/**` → `api`) so the SPA calls it **same-origin** (no CORS).
   client-built `{ prompt }` to Gemini — **prompts are still built client-side** in
   `geminiService.ts`; the function is a dumb relay. The agentic loop and `checkPoem` stay in
   the browser.
+- **Half the web 诗人大比拼 runs on Tencent Hunyuan, not Gemini.** `assignProviders()`
+  (`code/web/src/services/poetsBattle.ts`) shuffles the four poets into a 2-2 Gemini/混元 split and
+  posts `{ prompt, provider }`; the function branches on `provider === 'hunyuan'` into
+  `code/web-api/src/hunyuan.ts`. That file uses **TokenHub's international gateway**
+  (`tokenhub-intl.tencentmaas.com`) with the `HUNYUAN_KEY` secret — a different host *and* key from
+  the mini program's `TOKENHUB_API_KEY` (see flavor 6), so service IDs are not portable between the
+  two. Worth knowing when debugging: because the split is **random**, a wholly broken Hunyuan path
+  presents as "two of four poets failed", not as "Hunyuan is down".
+- That path bit us on 2026-09-29: `hunyuan.ts` had `MODEL = 'hy3-preview'`, which Tencent retired,
+  so every Hunyuan call returned `402 / permission_error 401010 服务 ID 关联的模型已下线`. It now
+  uses `hy3` plus `thinking: { type: 'disabled' }` — `hy3` defaults to deep thinking (~47s vs ~2s,
+  and ~40× the tokens with it on), and `enable_thinking: false` is silently *ignored* by `hy3`.
+  Turning thinking off matters more here than in the mini program: `/api/**` is proxied through the
+  Hosting rewrite, which **hard-caps requests at 60s** (same cap as the `/api/ingest` note below),
+  so thinking on alone sits at that ceiling and a correction round on top exceeds it.
 - **RAG (Phase B):** `/api/retrieve` embeds the query with `gemini-embedding-001` (768-dim,
   to stay under Firestore's 2048 vector-index cap) and runs `findNearest` (COSINE) over the
   `poem_lines` collection. The vector index is declared in `firestore.indexes.json`. The
@@ -218,14 +233,37 @@ Full setup/deploy steps: `docs/deployment/SETUP.md`; publish/release checklist
   across all of them (console: `console.cloud.tencent.com/tokenhub/apikey`; enabled-model list:
   `console.cloud.tencent.com/tokenhub/inference`). Service IDs are account-specific — re-check
   the console if generation starts returning `不支持的模型`/401s, they're not the model's
-  well-known public name:
+  well-known public name.
+
+  ⚠️ **This is TokenHub's non-international gateway, and it is NOT the one the web flavor uses.**
+  Flavor 4's 诗人大比拼 reaches TokenHub through `tokenhub-intl.tencentmaas.com` with a *different*
+  key (`HUNYUAN_KEY`, a Firebase Secret Manager secret). Both hosts resolve and both return 401
+  unauthenticated, so they look interchangeable — they are not: the miniprogram's key against the
+  intl host (and vice versa) returns `401002 API Key 不存在`. Service IDs are per-gateway, so a
+  model ID is never portable between the two deployments just because the public name matches.
+  Confirmed 2026-09-29.
 
   | Poet slot | Supplier | TokenHub model ID | Notes |
   |---|---|---|---|
-  | 混元 | Tencent Hunyuan | `hy3` | fast (~2-25s), no thinking mode to disable |
-  | 通义 | Alibaba Qwen | `qwen3.5-plus` | send `enable_thinking: false` — default reasoning mode adds 50-100s+ for no quality gain here |
-  | DeepSeek | DeepSeek | `deepseek-v4-pro-202606` | fast (~10-20s), no thinking mode to disable |
-  | 智谱 | Zhipu GLM | `glm-5.2` | send `thinking: { type: 'disabled' }` — same reasoning-mode latency issue as Qwen |
+  | 混元 | Tencent Hunyuan | `hy3` | send `thinking: { type: 'disabled' }` |
+  | 通义 | Alibaba Qwen | `qwen3.5-plus` | send `enable_thinking: false` |
+  | DeepSeek | DeepSeek | `deepseek-v4-pro-202606` | send `thinking: { type: 'disabled' }` |
+  | 智谱 | Zhipu GLM | `glm-5.2` | send `thinking: { type: 'disabled' }` |
+
+  **Every one of the four defaults to a reasoning mode, and the off-switch is per-model.** Measured
+  2026-09-29 against this gateway, same 七绝 prompt (wall / reasoning chars / tokens) — leaving a
+  model's reasoning mode on costs roughly an order of magnitude in latency *and* ~40× the tokens:
+
+  | model | default | switch off |
+  |---|---|---|
+  | `hy3` | 47.0s / 5008 / 4347 | 2.2s / 0 / 108 |
+  | `deepseek-v4-pro-202606` | 37.7s / 1824 / 1652 | 2.9s / 0 / 64 |
+
+  Only `qwen3.5-plus` takes `enable_thinking`; the other three take `thinking: { type: 'disabled' }`.
+  **The two spellings are not interchangeable and failing over is asymmetric:** `hy3` merely *ignores*
+  `enable_thinking` (so it stays slow), whereas `deepseek` given `enable_thinking: false` reasons
+  *harder* — 188.6s / 11109 chars in the same test. So when adding a model here, measure both
+  spellings rather than assuming either one generalises.
 
   `MODEL_ROUTES` in `code/miniprogram-api/functions/battle-generate/index.js` and `battle-complete/index.js`
   (kept identical on purpose — dumb relays, same shape as flavor 4's `/api/generate`+`/api/complete`)

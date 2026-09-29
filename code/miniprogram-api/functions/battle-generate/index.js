@@ -17,12 +17,19 @@ const DAILY_LIMIT = 150;
 
 const TOKENHUB_BASE_URL = process.env.TOKENHUB_BASE_URL || 'https://tokenhub.tencentmaas.com/v1';
 
-// qwen3.5-plus/glm-5.2 默认开启思维链，耗时可达 100s+ 且不稳定；关闭后实测
-// 降至 10-25s，输出质量不受影响。extraBody 按各家关闭思考的约定合入请求体。
+// 四个模型默认都开启思维链，关闭后延迟降一个数量级、输出质量不受影响。
+// 2026-09-29 直连网关实测（同一首七绝 prompt，wall / reasoning 字符 / tokens）：
+//   hy3      默认 47.0s /  5008 / 4347   →  关闭 2.2s / 0 / 108
+//   deepseek 默认 37.7s /  1824 / 1652   →  关闭 2.9s / 0 /  64
+// 关闭思考的参数各家不同、不能互换，写错会静默失效：
+//   hy3 / glm-5.2 / deepseek 认 `thinking.type`；qwen3.5-plus 认 `enable_thinking`。
+// 反过来用的代价不一样 —— hy3 只是忽略 `enable_thinking`（照常慢），但 deepseek
+// 收到 `enable_thinking:false` 会**大幅加重**思考（实测 188.6s / 11109 字符），
+// 所以 deepseek 只能写 `thinking.type`。
 const MODEL_ROUTES = {
-  'hy3': { envKey: 'TOKENHUB_API_KEY', baseUrl: TOKENHUB_BASE_URL },
+  'hy3': { envKey: 'TOKENHUB_API_KEY', baseUrl: TOKENHUB_BASE_URL, extraBody: { thinking: { type: 'disabled' } } },
   'qwen3.5-plus': { envKey: 'TOKENHUB_API_KEY', baseUrl: TOKENHUB_BASE_URL, extraBody: { enable_thinking: false } },
-  'deepseek-v4-pro-202606': { envKey: 'TOKENHUB_API_KEY', baseUrl: TOKENHUB_BASE_URL },
+  'deepseek-v4-pro-202606': { envKey: 'TOKENHUB_API_KEY', baseUrl: TOKENHUB_BASE_URL, extraBody: { thinking: { type: 'disabled' } } },
   'glm-5.2': { envKey: 'TOKENHUB_API_KEY', baseUrl: TOKENHUB_BASE_URL, extraBody: { thinking: { type: 'disabled' } } },
 };
 
