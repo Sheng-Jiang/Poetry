@@ -14,8 +14,9 @@ export interface GenerationLogPayload {
 /**
  * AI provider 模块必须导出的运行时接口。
  *
- * 历史：本文件原是「Gemini / 混元」双 provider 的构建期分发器，靠 `VITE_AI_PROVIDER`
- * 切换。混元 Web flavor 已于 2026-08-10 退役，如今只剩 Gemini 一个 provider。
+ * 历史：本文件原是构建期 provider 分发器，靠 `VITE_AI_PROVIDER` 在多个 provider 间切换。
+ * 混元 Web flavor 已于 2026-08-10 退役，Azure 教学 flavor 已于 2026-09-29 退役，
+ * 如今只剩 Gemini 一个 provider。
  * 保留这一层的原因有两个，都不是惯性：
  *  1. `load()` 的动态 import 让 `geminiService`（含 @google/genai，约 326 kB）
  *     单独成 chunk，不进首屏包 —— 改成静态 re-export 会让它并入主包。
@@ -33,10 +34,8 @@ interface AiProvider {
   logGeneration(payload: GenerationLogPayload): Promise<void>;
 }
 
-// 动态 import：让各 provider 的 SDK 单独成 chunk，不进首屏包（见上方接口注释）。
-// VITE_AI_PROVIDER=azure 时加载 azureService，否则默认 geminiService。
+// 动态 import：让 geminiService 的 SDK 单独成 chunk，不进首屏包（见上方接口注释）。
 function load(): Promise<AiProvider> {
-  if (import.meta.env.VITE_AI_PROVIDER === 'azure') return import('./azureService');
   return import('./geminiService');
 }
 

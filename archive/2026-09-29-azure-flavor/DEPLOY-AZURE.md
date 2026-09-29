@@ -170,7 +170,20 @@ az containerapp create \
 
 ## 4. 课后一键销毁与成本控制
 
-为避免企业资源持续计费，课程结束当天执行单条命令即可彻底清理所有资源：
+### 4.1 临时停课暂停（零成本休眠，推荐）
+如果未来 2–3 周仍需使用，避免删除 OpenAI 额度、模型部署与已建好的 978 条向量索引，可仅清理计费资源：
+```bash
+# 1. 删除容器实例与镜像仓库 (停掉日常 $0.167/天 基础开销)
+az containerapp delete --name poetry-app --resource-group agent-course --yes
+az acr delete --name poetrycourseacr --yes
+```
+**重新恢复部署（一键执行）：**
+```bash
+./code/azure-api/scripts/redeploy-azure.sh
+```
+
+### 4.2 彻底销毁
+课程结束后如彻底不再需要该资源组，执行单条命令清理全部资源：
 
 ```bash
 az group delete --name agent-course --yes --no-wait

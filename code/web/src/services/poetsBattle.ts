@@ -1,7 +1,7 @@
 import { checkPoem, extractPoem } from '@poetry/core';
 import type { PoemForm, PoemReference } from '@poetry/core';
 import { buildGeneratePrompt, buildCorrectionPrompt } from './prompts';
-import { POETS, assignAzureModels, type PoetConfig } from './poets';
+import { POETS, type PoetConfig } from './poets';
 
 const API_BASE = '/api';
 
@@ -59,10 +59,7 @@ async function fetchStream(
   provider: BattleProvider,
   onChunk: (chunk: string) => void
 ): Promise<string> {
-  const isAzure = import.meta.env.VITE_AI_PROVIDER === 'azure';
-  const body = isAzure
-    ? { prompt, deployment: provider }
-    : { prompt, provider };
+  const body = { prompt, provider };
 
   const res = await fetch(`${API_BASE}/generate`, {
     method: 'POST',
@@ -108,10 +105,7 @@ async function fetchStream(
 }
 
 async function fetchComplete(prompt: string, provider: BattleProvider): Promise<string> {
-  const isAzure = import.meta.env.VITE_AI_PROVIDER === 'azure';
-  const body = isAzure
-    ? { prompt, deployment: provider }
-    : { prompt, provider };
+  const body = { prompt, provider };
 
   const res = await fetch(`${API_BASE}/complete`, {
     method: 'POST',
@@ -405,9 +399,6 @@ export async function runPoetGeneration(
  * Assigns providers to the poets by shuffling into a 2-2 split.
  */
 export function assignProviders(): Record<PoetConfig['id'], BattleProvider> {
-  if (import.meta.env.VITE_AI_PROVIDER === 'azure') {
-    return assignAzureModels();
-  }
   const ids: PoetConfig['id'][] = ['libai', 'baijuyi', 'liqingzhao', 'sushi'];
   
   // Shuffle ids randomly

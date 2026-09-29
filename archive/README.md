@@ -5,3 +5,4 @@
 | 文件 | 归档日期 | 原因 |
 |---|---|---|
 | `2026-06-architecture-debate.md` | 2026-08-10 | 辩论中选定的「Option 1」已实现为 `src/services/agenticLoop.ts`，结论已落地 |
+| `2026-09-29-azure-flavor/` | 2026-09-29 | Azure 教学演示 flavor（三天企业内训课，6 个 Demo）已退役：Azure 侧资源除 Foundry 账号外已全部销毁，仓库侧代码已删除。此目录保留其设计与部署文档；代码另存于 `~/Developer/poetry-azure-flavor-2026-09-29.zip`，且完整存在于 git 历史（`533a7f1`…`52475d4`） |

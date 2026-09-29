@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { FORM_LABELS } from '@poetry/core';
 import type { PoemForm } from '@poetry/core';
-import { POETS, AZURE_MODELS } from '../services/poets';
+import { POETS } from '../services/poets';
 import { runPoetGeneration, assignProviders } from '../services/poetsBattle';
 import type { PoetState, BattleProvider } from '../services/poetsBattle';
 import ShareButton from './ShareButton';
@@ -17,8 +17,7 @@ function getProviderLabel(provider: BattleProvider | null): string {
   if (!provider) return '';
   if (provider === 'gemini') return 'Gemini';
   if (provider === 'hunyuan') return '混元';
-  const match = AZURE_MODELS.find((m) => m.id === provider);
-  return match?.label ?? provider;
+  return provider;
 }
 
 function getProviderClass(provider: BattleProvider | null): string {

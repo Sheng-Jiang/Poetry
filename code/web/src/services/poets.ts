@@ -12,49 +12,6 @@ export interface PoetConfig {
   sealLabel: string;
 }
 
-// Azure 模型配置（AI Foundry 部署名）。至少两个真正不同的底座模型，
-// 四位诗人分配到这些模型上；assignModels() 的随机洗牌逻辑不变。
-// 部署名从环境变量或此处配置读取——讲师侧按 Demo指南 创建部署后填入。
-//
-// East Asia 区域可用模型（2026-09 核实）：
-// - GPT-4o（Azure OpenAI）
-// - GPT-4o-mini（Azure OpenAI，不同底座）
-// - 如有 Global 部署可访问的合作方模型，替换下方配置即可
-export type AzureModelId = string;
-
-export const AZURE_MODELS: { id: AzureModelId; label: string }[] = [
-  { id: 'gpt-4o', label: 'GPT-4o' },
-  { id: 'gpt-4.1-mini', label: 'GPT-4.1 mini' },
-];
-
-/**
- * Randomly assigns Azure models to 4 poets.
- * Fisher-Yates shuffle on model slots, then assign round-robin.
- * With 2 models and 4 poets → 2:2 split (same shape as miniprogram's 4-model 1:1).
- */
-export function assignAzureModels(): Record<PoetConfig['id'], AzureModelId> {
-  const poetIds: PoetConfig['id'][] = ['libai', 'baijuyi', 'liqingzhao', 'sushi'];
-
-  // Build slots: distribute models as evenly as possible across 4 poets
-  const slots: AzureModelId[] = [];
-  for (let i = 0; i < poetIds.length; i++) {
-    slots.push(AZURE_MODELS[i % AZURE_MODELS.length].id);
-  }
-
-  // Fisher-Yates shuffle
-  for (let i = slots.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [slots[i], slots[j]] = [slots[j], slots[i]];
-  }
-
-  return {
-    [poetIds[0]]: slots[0],
-    [poetIds[1]]: slots[1],
-    [poetIds[2]]: slots[2],
-    [poetIds[3]]: slots[3],
-  } as Record<PoetConfig['id'], AzureModelId>;
-}
-
 export const POETS: PoetConfig[] = [
   {
     id: 'libai',
