@@ -1,4 +1,5 @@
 import { checkPoem } from './rhythmEngine';
+import { extractPoem } from './poemParser';
 
 // Define test cases
 const testCases = [
@@ -53,6 +54,70 @@ for (const tc of testCases) {
       failed = true;
     }
   }
+}
+
+// --- 剥离书名号标题的回归测试 ---
+// 真正的回归是 checkPoem(extractPoem(md)) 这个组合，而不是任何一个函数单独的行为：
+// 标题本身无害，是它被当成额外一句之后才触发形状闸门。
+// 背景：147 条真实生成记录里 15 次「当前行数：N」误判，13 次的元凶就是这个标题。
+
+console.log('测试用例: 带书名号标题的生成结果 —— 标题应被剥离且判定合格');
+const titledMarkdown = `### 格律诗作
+**《子夜孤兴》**
+白日依山尽，黄河入海流。
+欲穷千里目，更上一层楼。`;
+const extractedTitled = extractPoem(titledMarkdown);
+if (extractedTitled.includes('《')) {
+  console.error(`❌ 标题未被剥离: ${JSON.stringify(extractedTitled)}`);
+  failed = true;
+} else {
+  console.log('✅ 标题已剥离');
+}
+const titledResult = checkPoem(extractedTitled);
+if (titledResult.isValid && titledResult.lineCount === 4) {
+  console.log('✅ 带标题的诗作判定合格，句数为 4');
+} else {
+  console.error(`❌ 带标题的诗作应判定合格 (实际 isValid: ${titledResult.isValid}, lineCount: ${titledResult.lineCount})`, titledResult.errors);
+  failed = true;
+}
+
+console.log('测试用例: 标题与首句挤在同一行 —— 应只剥掉标题部分');
+const inlineTitleMarkdown = `### 格律诗作
+《秋思》白日依山尽，黄河入海流。
+欲穷千里目，更上一层楼。`;
+const extractedInline = extractPoem(inlineTitleMarkdown);
+if (!extractedInline.includes('《') && extractedInline.startsWith('白日依山尽')) {
+  console.log('✅ 同行标题已剥离，首句完整');
+} else {
+  console.error(`❌ 同行标题未被正确剥离: ${JSON.stringify(extractedInline)}`);
+  failed = true;
+}
+
+// 反向守卫：正则只认书名号，绝不能把正常的句子当标题剥掉。
+console.log('测试用例: 首行为裸五言句 —— 不得被剥离');
+const bareMarkdown = `### 格律诗作
+白日依山尽，黄河入海流。
+欲穷千里目，更上一层楼。`;
+const extractedBare = extractPoem(bareMarkdown);
+if (extractedBare.startsWith('白日依山尽')) {
+  console.log('✅ 未误剥离裸首行');
+} else {
+  console.error(`❌ 误剥离了正常的诗: ${JSON.stringify(extractedBare)}`);
+  failed = true;
+}
+
+// 正则锚定 ^ 就是为了这个：作者前缀开头的行不是标题，不能剥。
+console.log('测试用例: 首行为作者前缀 —— 不得被当成标题');
+const authorPrefixMarkdown = `### 格律诗作
+白居易《长恨歌》
+白日依山尽，黄河入海流。
+欲穷千里目，更上一层楼。`;
+const extractedAuthor = extractPoem(authorPrefixMarkdown);
+if (extractedAuthor.startsWith('白居易')) {
+  console.log('✅ 作者前缀未被误剥');
+} else {
+  console.error(`❌ 误把作者前缀当标题剥掉了: ${JSON.stringify(extractedAuthor)}`);
+  failed = true;
 }
 
 console.log("\n==================================");
