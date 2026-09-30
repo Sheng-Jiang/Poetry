@@ -30,6 +30,10 @@ dist-ssr
 # CloudBase knowledge base corpus
 cloudbase/kb/
 
+# battle-retrieve 的向量索引（`npm run build:index` 生成，约 4 MB，二进制）
+# 不入库：kb/*.md 才是源头，产物随部署重新生成。
+code/miniprogram-api/functions/battle-retrieve/corpus/
+
 # Firebase deploy cache
 .firebase/
 
@@ -41,3 +45,7 @@ __pycache__/
 # Docs & binary requirement files
 *.docx
 docs/*.docx
+
+# 小程序 battle_poems 存档（真实用户输入，含第三方 PII，只做离线分析，绝不入库）
+# 说明见 tencent/README.md；数据本身来自已到期的个人账号环境。
+tencent/

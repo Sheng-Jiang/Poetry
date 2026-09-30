@@ -1,5 +1,17 @@
 import Taro from '@tarojs/taro';
-import cloudbase from '@cloudbase/js-sdk';
+// ⚠️ 只从 /app + /auth + /functions 子路径导入，**不要**改回 '@cloudbase/js-sdk' 根入口。
+//
+// 根入口会把 database / storage / realtime / ai / container / cloudrun / model / mysql
+// 一并打进主包，并连带 bson（源码 2.8M）、web-streams-polyfill、text-encoding-shim、
+// @cloudbase/wx-cloud-client-sdk —— 本项目一个都不用（只用到 auth 与 callFunction），
+// 而微信主包体积上限卡得很死，曾经就因为 1.75MB 被拒。
+//
+// 子路径的 esm 在模块顶层执行 `cloudbase.registerComponent(...)` 自注册（外层 try/catch
+// 会静默吞掉失败），所以这两行副作用导入必须留在顶部、且在 cloudbase.init() 之前生效。
+// 若哪天出现 "app.auth is not a function"，先查是不是这两行被摇掉了。
+import cloudbase from '@cloudbase/js-sdk/app';
+import { registerAuth } from '@cloudbase/js-sdk/auth';
+import { registerFunctions } from '@cloudbase/js-sdk/functions';
 import adapter from '@cloudbase/adapter-wx_mp';
 import { checkPoem, extractPoem } from '@poetry/core';
 import type { PoemForm, PoemReference } from '@poetry/core';
@@ -8,6 +20,21 @@ import { POETS, type PoetConfig, type ModelId } from './poets';
 
 // 注册微信小程序适配器，供 CloudBase SDK 发起 HTTP 网络请求
 cloudbase.useAdapters(adapter);
+
+// ⚠️ 这两行不能删，也不是冗余。
+// 子路径的 esm **各自内联了自己那份 app 单例**，它模块顶层的
+// `cloudbase.registerComponent(...)` 作用在另一个对象上（那是给 CDN 全局用法准备的，
+// 外面套着 try/catch 所以静默失败）。在小程序里必须显式注册到我们 init() 得到的实例上，
+// 否则 getApp() 会在 `app.auth()` 处抛 "t.auth is not a function" —— 构建期完全看不出来。
+// 用 try/catch 是因为 registerComponent 对**重复注册**会抛 INVALID_OPERATION：
+// 某些环境下子路径的自注册确实会落到同一个实例上（实测 Node 直载 ESM 就是如此），
+// 那种情况抛错属预期，不该中断启动。若因其他原因失败，稍后 app.auth() 会再清晰地报一次。
+try {
+  registerAuth(cloudbase);
+  registerFunctions(cloudbase);
+} catch (err) {
+  console.warn('[CloudBase] registerComponent 跳过（多半是已注册）:', err);
+}
 
 export interface PoetState {
   poetId: string;
@@ -50,10 +77,10 @@ export interface BattleHistoryDetail {
   poets: BattleHistoryPoem[];
 }
 
-const ENV_ID = 'poetry-d1gtn4dqt7cf6c57b';
-const ACCESS_KEY = 'eyJhbGciOiJSUzI1NiIsImtpZCI6IjlkMWRjMzFlLWI0ZDAtNDQ4Yi1hNzZmLWIwY2M2M2Q4MTQ5OCJ9.eyJpc3MiOiJodHRwczovL3BvZXRyeS1kMWd0bjRkcXQ3Y2Y2YzU3Yi5hcC1zaGFuZ2hhaS50Y2ItYXBpLnRlbmNlbnRjbG91ZGFwaS5jb20iLCJzdWIiOiJhbm9uIiwiYXVkIjoicG9ldHJ5LWQxZ3RuNGRxdDdjZjZjNTdiIiwiZXhwIjo0MDg2OTQ1MTg4LCJpYXQiOjE3ODMyNjE5ODgsIm5vbmNlIjoieUtaaE53dlhRSFNIMXYzczhBQ1RldyIsImF0X2hhc2giOiJ5S1poTnd2WFFIU0gxdjNzOEFDVGV3IiwibmFtZSI6IkFub255bW91cyIsInNjb3BlIjoiYW5vbnltb3VzIiwicHJvamVjdF9pZCI6InBvZXRyeS1kMWd0bjRkcXQ3Y2Y2YzU3YiIsIm1ldGEiOnsicGxhdGZvcm0iOiJQdWJsaXNoYWJsZUtleSJ9LCJ1c2VyX3R5cGUiOiIiLCJjbGllbnRfdHlwZSI6ImNsaWVudF91c2VyIiwiaXNfc3lzdGVtX2FkbWluIjpmYWxzZX0.UE4Pk_c3lvQPjsNZ4FHChjPz2KnuS216MetiNtwCaOQJNL36IsJtCTLLbvuUDtuAwqqCBY4x8G4pJ3UO1B0mwvsxxxdKbkmt3iandSlxkMRFccR9gJSdsjwzbGK7y-MyTYwcsPjfqxAqySLvNaut9suI6OqQGhBsb1XGV_yfwYErDkbkdiGcukJTDyVTLQD0juYaLvmuuMVG5UQYqSW1NzLPxRYu49nuRFDnFKSOT3ZSKJzFLJ4mAgw1sevt8Clm5Tw5kDLNuu-OXebQGum3bK4WQm3QbghgWReoYTqm032NFEGZ95Kv-ytyU0T5xJaCY6q0n4_iW83gwLJJxmrsuw';
-const TCB_USER = 'poetry-app';
-const TCB_PASSWORD = 'z!z3dwUwT-a4A6L';
+const ENV_ID = "ruisitongda-d6geyeqwh9c6b45a1";
+const ACCESS_KEY = "eyJhbGciOiJSUzI1NiIsImtpZCI6IjlkMWRjMzFlLWI0ZDAtNDQ4Yi1hNzZmLWIwY2M2M2Q4MTQ5OCJ9.eyJpc3MiOiJodHRwczovL3J1aXNpdG9uZ2RhLWQ2Z2V5ZXF3aDljNmI0NWExLmFwLXNoYW5naGFpLnRjYi1hcGkudGVuY2VudGNsb3VkYXBpLmNvbSIsInN1YiI6ImFub24iLCJhdWQiOiJydWlzaXRvbmdkYS1kNmdleWVxd2g5YzZiNDVhMSIsImV4cCI6NDA4NzcwMTEyNywiaWF0IjoxNzg0MDE3OTI3LCJub25jZSI6IjVRR0JfcHpiUlh5eGlBcEpqeFU2SHciLCJhdF9oYXNoIjoiNVFHQl9wemJSWHl4aUFwSmp4VTZIdyIsIm5hbWUiOiJBbm9ueW1vdXMiLCJzY29wZSI6ImFub255bW91cyIsInByb2plY3RfaWQiOiJydWlzaXRvbmdkYS1kNmdleWVxd2g5YzZiNDVhMSIsIm1ldGEiOnsicGxhdGZvcm0iOiJQdWJsaXNoYWJsZUtleSJ9LCJ1c2VyX3R5cGUiOiIiLCJjbGllbnRfdHlwZSI6ImNsaWVudF91c2VyIiwiaXNfc3lzdGVtX2FkbWluIjpmYWxzZX0.iMqYuihf-1hr8c-ctUNADprWrsQ7b8i2WKiscbtFMYHvdY4dCnHuO9RZVfnLu4n0ODmrhhH6YWrNkzxYKfLw4vREQA0CGTtm5xRbMBhS5cOwj_rLuD7HP86CZMbhj8fn1TE1kyzqt7VIfWKLndIAw6JjKhViKJkcBiOs5CymNNnaRmpGBGzgeLMKIThP2zZs5pHk6E6Vl2jAgSa5gvWMCYkiVKMGACm4GzGJo50sX8mDCFjPtuQH-fpqFycFsZ_jEvQCEJZpU6rd6KJ-nvVJ22wFqOAgPdZt0bPvfPTSfstg35kky3_EaUSTchuIjn3PgIsbdOg-Q_VgWnvdJOiGNQ";
+const TCB_USER = "poetry-app";
+const TCB_PASSWORD = "qHNdnIECh%Q=8olQS%B4ZRWtJhH4_";
 
 type App = ReturnType<typeof cloudbase.init>;
 let appPromise: Promise<App> | null = null;

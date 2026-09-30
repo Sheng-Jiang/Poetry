@@ -10,8 +10,24 @@ must exist *before* the share-poster save can work on a real device).
 **Already done (repo side, 2026-07-16):**
 - ✅ Package size fixed: `dist/` is **1.71MB**, under WeChat's 2MB main-package cap
   (Pingshui dict compressed from 2MB to 75KB in `packages/core/src/pingshui.ts`).
-- ✅ Cloud functions (`battle-generate|complete|retrieve|log`) deployed on CloudBase env
+- ✅ Cloud functions (`battle-generate|complete|retrieve|log|history`) deployed on CloudBase env
   `poetry-d1gtn4dqt7cf6c57b` (ap-shanghai) — see `SETUP.md`.
+
+> ⚠️ **2026-09-29: the server side has moved to the company account's env
+> `ruisitongda-d6geyeqwh9c6b45a1`, and the client now points at it.**
+> Functions, collections, app user and publishable key are all in place, and
+> `battleService.ts` has been repointed and rebuilt (`npm run build:weapp` verified: new env in
+> the bundle, no trace of the old one, 1.67 MiB). **Everything below that names
+> `poetry-d1gtn4dqt7cf6c57b` now describes the previously-published v1.02, not the build you
+> are about to upload.**
+>
+> Step 3 (请求合法域名) is **done** — the new env id was whitelisted 2026-09-29
+> (see `docs/deployment/CLOUDBASE-MIGRATION.md` §2.8). **The two old `poetry-d1gtn4dqt7cf6c57b`
+> hosts must stay in that list for now.** v1.02 still resolves against them, so removing them
+> breaks every user who has not yet updated — the same broken-login failure mode as omitting
+> the new ones. Drop them in a *later* edit, once the new version is released and the v1.02
+> tail has drained. Skipping Step 3 entirely is what presents as a broken login rather than a
+> config gap.
 - ✅ `project.config.json` points at the real AppID; `dist/` rebuilt.
 
 Console for all account-side steps: [mp.weixin.qq.com](https://mp.weixin.qq.com), logged in
@@ -47,12 +63,16 @@ Console → 设置 → 基本设置:
 Console → 开发管理 → 开发设置 → 服务器域名. The client only talks to CloudBase (LLM
 calls happen server-side in the cloud functions — TokenHub's domain does **not** go here):
 
-- [ ] **request合法域名** — BOTH are required, the SDK uses two different hosts:
-  - `https://poetry-d1gtn4dqt7cf6c57b.api.tcloudbasegateway.com` — **鉴权 (`/auth/v1/signin`)**.
+- [ ] **request合法域名** — BOTH are required, the SDK uses two different hosts.
+  **The env id in these two changes with the migration** — the next release uses
+  `ruisitongda-d6geyeqwh9c6b45a1`. The old `poetry-d1gtn4dqt7cf6c57b` hosts (**both** of them)
+  stay listed alongside the new ones until the new version is out and v1.02 has drained —
+  v1.02 still resolves against them, so removing them early breaks it:
+  - `https://<envId>.api.tcloudbasegateway.com` — **鉴权 (`/auth/v1/signin`)**.
     Missing this is what made `signInWithPassword` fail with the useless
     `[CloudBase Auth] 操作失败 / category=UNKNOWN`; the real error was only visible by patching
     `wx.request`: `{"errMsg":"request:fail url not in domain list"}`.
-  - `https://poetry-d1gtn4dqt7cf6c57b.ap-shanghai.tcb-api.tencentcloudapi.com` — the other APIs.
+  - `https://<envId>.<region>.tcb-api.tencentcloudapi.com` — the other APIs.
 - [ ] **socket合法域名**: `wss://tcb-ws.tencentcloudapi.com`
 
 Notes: changes take effect immediately (no re-review needed, even after release), but the

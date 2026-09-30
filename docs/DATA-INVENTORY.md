@@ -3,10 +3,14 @@
 本项目所有**持久化数据资产**的清单：它们从哪来、存在哪、谁在读、能不能删。
 最后核对：**2026-08-10**（所有"线上状态"一栏均为当日实测，见文末「复核方法」）。
 
-> **结论先行：CloudBase AI 知识库 `poetry-corpus` 仍在使用，不能删。**
-> 它是**已发布小程序「诗人大比拼」v1.02 唯一的 RAG 检索源**。
-> 2026-08-10 混元 Web flavor 退役后，它的读取方从两个变成一个 —— 这让它**更**关键，而非更不
-> 关键（见 [§2.2](#22-cloudbase-web-flavor-退役2026-08-10--知识库反而更关键了)）。
+> **结论先行（2026-09-29 更新）：知识库 `poetry-corpus` 已被仓库代码弃用，但线上还离不了它。**
+>
+> 小程序的检索在 2026-09-29 改成了**自建向量索引**（随 `battle-retrieve` 打包，见
+> [§1.3](#13-battle-retrieve-自建向量索引小程序当前的检索源)），不再读知识库，也不需要
+> `KB_API_KEY`。**但已发布的 v1.02 仍运行在个人环境上**，那里的 `battle-retrieve` 还是旧版本，
+> 依旧在读 `poetry-corpus`。所以在**新版小程序发布并通过审核之前**，知识库**仍是在线依赖，不能删**
+> ——删了不会有任何报错，只会让线上 v1.02 的四位诗人悄悄失去 grounding。
+> 发布完成、旧环境退役后，知识库（以及 §2 全节）即可一并处置。
 > 详见 [§2](#2-cloudbase-ai-知识库-poetry-corpus剩余用途) 与 [§5 处置建议](#5-处置建议)。
 >
 > **现在只有两个部署：Google Cloud（Web）与小程序。**
@@ -18,13 +22,14 @@
 | # | 数据资产 | 位置 | 类型 | 读取方 | 状态 |
 |---|---|---|---|---|---|
 | 1 | `poem_lines` | Firestore（`poetry-500709`） | RAG 向量库 | Web/Firebase flavor | **在用** ✅ |
-| 2 | 知识库 `poetry-corpus` | CloudBase AI+（`poetry-d1gtn4dqt7cf6c57b`） | RAG 托管库 | **小程序（唯一读取方）** | **在用** ✅ |
+| 2 | 知识库 `poetry-corpus` | CloudBase AI+（`poetry-d1gtn4dqt7cf6c57b`） | RAG 托管库 | **仅线上 v1.02（旧 `battle-retrieve`）** | ⚠️ 代码已弃用，**等新版发布后才能删** |
 | 3 | `PINGSHUI_DICT` | 仓库内 `packages/core/src/pingshui.ts` | 生成的静态数据 | 两个部署都用（浏览器/小程序内） | **在用** ✅ |
 | 4 | `poems`（Firestore） | Firestore | HITL 日志 | 无程序读取（人工分析） | 累积中 |
 | 5 | `poems`（CloudBase） | CloudBase 数据库 | HITL 日志 | 无程序读取（人工分析） | 累积中 |
 | 6 | `battle_poems` | CloudBase 数据库 | HITL 日志 **＋** 「我的诗」功能数据 | `battle-history` 云函数 | **在用** ✅ |
 | 7 | `rate_limits` / `battle_rate_limits` | Firestore / CloudBase | 运行时配额计数 | 各自的生成接口 | **在用** ✅ |
-| 8 | `code/miniprogram-api/kb/*.md` | 本地文件（gitignored） | 知识库上传中间产物 | 无（一次性上传用） | 可随时重生成 |
+| 8 | `code/miniprogram-api/kb/*.md` | 仓库内（**已提交**） | 检索语料源文件（978 首） | `npm run build:index` | **在用** ✅ |
+| 8b | `battle-retrieve/corpus/` | 仓库内（gitignored，约 3.8 MiB） | 自建向量索引（`corpus.json` + `vectors.bin`） | `battle-retrieve` 云函数 | **在用** ✅ —— 由 `npm run build:index` 生成，**部署前必须重新生成** |
 | 9 | `7715-static-…` 存储桶 | CloudBase 静态托管 | 已退役的 CloudBase Web flavor 站点文件 | 无 | ⚠️ 已停用，站点仍可访问（见 §2.2） |
 | 10 | `706f-…` 存储桶 | CloudBase 云存储 | **不属于本项目**（见 §3.4） | 同环境下的另一个项目 | ⚠️ **勿删** |
 
@@ -43,19 +48,26 @@
               ┌───────────────────┴───────────────────┐
               │                                       │
    code/web-api/src/ingest.ts                 code/miniprogram-api/scripts/buildKbFiles.ts
-   （云函数内跑，POST /api/ingest）           （本地跑，npm run build:kb）
+   （云函数内跑，POST /api/ingest）           （本地跑，npm run build:kb → kb/*.md）
               │                                       │
      按「段/行」切分                          按「整首诗」切分
-     gemini-embedding-001 (768d)              code/miniprogram-api/kb/*.md → 手动上传
+     gemini-embedding-001 (768d)              scripts/buildVectorIndex.ts（npm run build:index）
+              │                                kinfra-text-embedding-0.6b (1024d)
               │                                       │
               ▼                                       ▼
-   Firestore `poem_lines`                  CloudBase 知识库 poetry-corpus
-   （findNearest / COSINE）                   （/v1/knowledge/search）
+   Firestore `poem_lines`                  battle-retrieve/corpus/
+   （findNearest / COSINE，服务端）          （corpus.json + vectors.bin，随函数打包）
               │                                       │
               ▼                                       ▼
-   /api/retrieve                                    battle-retrieve
-   （Google Cloud Web）                          （小程序，唯一读取方）
+   /api/retrieve                            函数内余弦检索（作者先过滤再打分）
+   （Google Cloud Web）                               │
+                                                      ▼
+                                                  battle-retrieve
+                                                  （小程序）
 ```
+
+（右列 2026-09-29 之前是「kb/*.md → 人工上传 → CloudBase 知识库 → /v1/knowledge/search」。
+弃用理由见 [§1.3](#13-battle-retrieve-自建向量索引小程序当前的检索源)。）
 
 ### 1.1 上游语料（四个源）
 
@@ -83,42 +95,47 @@
   **先过滤再** `findNearest`（COSINE），因此指定作者时召回质量有保证。
 - **谁在读**：`code/web/src/services/geminiService.ts` 与 `code/web/src/services/poetsBattle.ts`（Web 版诗人大比拼）。
 
-### 1.3 CloudBase 知识库 `poetry-corpus`（**小程序唯一的检索源**）
+### 1.3 `battle-retrieve` 自建向量索引（小程序当前的检索源）
 
-- **生成脚本**：`code/miniprogram-api/scripts/buildKbFiles.ts`（`npm run build:kb`）→ `code/miniprogram-api/kb/*.md`
-  （gitignored），再由**人工**在 AI+ 控制台上传。**没有自动化管线。**
-- **切分粒度**：**一整首诗一个 `## 标题 · 作者（朝代）` 小节**。这行标题是把 chunk 解析回
-  `PoemReference` 的**格式契约** —— 改格式必须同步改 `battle-retrieve`，并跑
-  `node code/miniprogram-api/scripts/testRagParse.js` 验证。
-- **规模**：
-  - 初始 646 首（唐诗三百首 366 + 宋词三百首 280）。
-  - **线上已于 2026-08-10 更新过一次**（1,050 首，补入 全宋词），实测发现白居易被稀释到
-    三分之一查询空召回，遂改为按诗人配平。
-  - **线上当前为 978 首 / 4 个 md**（唐诗三百首、宋词三百首、全宋词、全唐诗），四位出场
-    诗人各约 12%，2026-08-10 第二次上传后**实测四人零空召回**（见 §2.1）。
-- **向量 / 存储**：AI+ 平台托管（底层腾讯向量数据库 TCVDB），embedding 模型不可见、不可选。
-- **关键坑**：调 `/v1/knowledge/search` 时 `collectionView` 必须传**知识库 ID**
-  （本环境 `poetrycorpus_c2de`），传控制台显示名 `poetry-corpus` 会 `KnowledgeSet_not_exist`。
-  `.env` 里的 `KB_NAME` 存的就是这个 ID。
-- **检索**：`knowledge` 资源对**所有客户端**一律 `ACTION_FORBIDDEN`，必须由持管理端 API Key 的
-  云函数代查 —— 这就是 `battle-retrieve` 存在的唯一理由。
-- **谁在读**：**只有 `battle-retrieve`（小程序）**。`rag-retrieve` 随 CloudBase Web flavor
-  一同退役（2026-08-10，见 §2.2），函数与代码仍在仓库里但已无调用方。
-  两者注入的是同一对 `KB_API_KEY` / `KB_NAME`（见 `cloudbaserc.json`）。
+**2026-09-29 起，小程序不再使用知识库。** 语料索引改为随云函数打包，检索在函数内完成。
+
+- **管线（全自动，无控制台环节）**：
+  `buildKbFiles.ts`（`npm run build:kb`）→ `code/miniprogram-api/kb/*.md`（4 个文件 / 978 首，
+  **已提交进 git**，不是 gitignored）→ `buildVectorIndex.ts`（`npm run build:index`）
+  → `functions/battle-retrieve/corpus/{corpus.json,vectors.bin}`（**gitignored**）。
+- **切分粒度**：**一整首诗一个 `## 标题 · 作者（朝代）` 小节**。这行标题是**格式契约** ——
+  读取方是 `scripts/corpusParse.ts`（`buildVectorIndex.ts` 用它建索引），改格式必须同步改它，
+  并跑 `npm run test`（内含 `testCorpusParse.ts`）。
+- **向量**：TokenHub `kinfra-text-embedding-0.6b`（**1024 维**）。查询向量在函数内实时计算，
+  **必须与建索引时同模型**，换模型要两边同时换，否则相似度无意义（函数内有维度断言兜底）。
+  选 0.6b 而非 4b（2560 维）是因为索引要随函数打包，而实测两者在作者内 top-3 上无可见差距。
+- **检索**：**先按作者过滤，再算余弦** —— 这一点是对知识库的**关键修正**。知识库 search API
+  没有 metadata filter（作者只存在于 chunk 正文），只能全局召回 100 条再后过滤，
+  而 `limit: 100` 已是接口硬上限；语料占比低的诗人（实测白居易 0.57%）因此**静默空召回**。
+  自建后每位诗人都有自己的候选池，占比不再影响召回正确性。
+- **规模与耗时**：978 首 × 1024 维 = **3.82 MiB**。实测冷启动 **1.97 s**、热启动约 200 ms，
+  内存占用 34 MB（配额 128 MB / 超时 15 s）。
+- **失败一律 fail-open**：返回空数组，检索只是参照，不该让整场对局失败。
+- **旧方案（知识库）**：已从代码中移除，但**线上 v1.02 仍在用** —— 见 §2。
+  `rag-retrieve` 随 CloudBase Web flavor 于 2026-08-10 退役（§2.2），仓库里已无代码。
 
 ---
 
 ## 2. CloudBase AI 知识库 `poetry-corpus`：剩余用途
 
-**核查结论：仍在使用，删除会直接使线上小程序功能降级。**
+**核查结论（2026-09-29）：仓库代码已无读取方，但线上 v1.02 仍在读 —— 新版发布前不能删。**
 
 | 读取方 | 调用链 | 是否线上 |
 |---|---|---|
-| **小程序「诗人大比拼」** | `battleService.ts:282 retrieveSimilar()` → 云函数 `battle-retrieve` → 知识库 | ✅ **已发布 v1.02，线上运行中 —— 唯一读取方** |
+| **线上 v1.02（个人环境 `poetry-d1gtn4dqt7cf6c57b`）** | `battleService.ts` → 云函数 `battle-retrieve`（**旧版**）→ 知识库 | ✅ **运行中 —— 唯一读取方** |
+| ~~仓库代码 / 新版 `battle-retrieve`~~ | ~~已改为自建向量索引（§1.3）~~ | ❌ **2026-09-29 弃用，不再读知识库** |
 | ~~CloudBase/混元 Web flavor~~ | ~~`hunyuanService.ts` → `rag-retrieve` → 知识库~~ | ❌ **2026-08-10 退役**（见 §2.2） |
 
+**这是一段有时间窗的状态**：新版小程序发布过审后，线上 v1.02 被替换，知识库就彻底没有读取方了。
+在那之前删它，效果是让**线上用户**失去 grounding，而且**不会有任何报错**（下一段的 fail-open）。
+
 关键点：**小程序 flavor 完全不碰 Firestore。** 它跑在腾讯云一侧，`poem_lines` 对它不可达；
-知识库是它**唯一**的检索源。
+这也是当初必须自建一份语料的原因 —— 只不过那份语料现在直接随函数打包，而不再托管在知识库里。
 
 **实测证据（2026-08-10）**：直接打知识库 search API，返回正常数据（如查「秋夜思乡」命中
 `## 章台夜思 · 韦庄（唐）`，score 0.7526，`documentSet.fileTitle = 唐诗三百首.md`）。
@@ -130,6 +147,11 @@
 这正是它容易被误判为"已无用"的原因。
 
 ### 2.1 顺带查出的真实缺口：小程序两位宋代诗人语料极薄
+
+> **已解决（2026-09-29）。** 下面记录的测量是**迁移到自建向量索引的直接动因**，保留为决策依据。
+> 两处缺口都已修掉：源头上 `buildKbFiles.ts` 补入了 全宋词 与 全唐诗 并按诗人配平；
+> 检索上「作者先过滤再打分」取代了「全局召回再后过滤」，占比不再决定召回成败。
+> 迁移后实测四位诗人**均零空召回**（§1.3）。**但这只对新版生效** —— 线上 v1.02 仍是旧行为。
 
 知识库**没有 全宋词**，而 Firestore 有。而小程序的四位诗人里恰好有两位宋人：
 
@@ -347,12 +369,13 @@
 | 名称 | 存放位置 | 用途 |
 |---|---|---|
 | `GEMINI_KEY` | GCP Secret Manager（`firebase functions:secrets:set`） | 生成 + embedding，仅服务端 |
-| `KB_API_KEY` / `KB_NAME` | gitignored `.env` → `cloudbaserc.json` 的 `{{env.*}}` 部署注入 | 知识库管理端检索（`KB_NAME` 存的是**知识库 ID** `poetrycorpus_c2de`） |
-| `TOKENHUB_API_KEY` | 同上 | 小程序四个模型的统一网关 |
+| ~~`KB_API_KEY` / `KB_NAME`~~ | ~~gitignored `.env`~~ | **2026-09-29 起小程序不再使用**（改自建向量索引，§1.3）。线上 v1.02 的旧 `battle-retrieve` 仍依赖，所以 `.env` 与个人环境的注入**暂时保留**，等新版发布后再清理 |
+| `TOKENHUB_API_KEY` | gitignored `.env` → `cloudbaserc.json` 的 `{{env.*}}` 部署注入 | 小程序四个模型的统一网关，**以及 `battle-retrieve` 算查询向量** |
 | ~~`VITE_TCB_ENV_ID` 等~~ | ~~`.env.cloudbase`~~ | 随混元 Web flavor 一并删除（2026-08-10）。小程序的环境 ID 硬编码在 `battleService.ts` |
 | `FIREBASE_SERVICE_ACCOUNT` | GitHub repo secret | CI 部署 |
 
-环境 ID：Firebase `poetry-500709`；CloudBase `poetry-d1gtn4dqt7cf6c57b`。
+环境 ID：Firebase `poetry-500709`；CloudBase **`ruisitongda-d6geyeqwh9c6b45a1`（公司账号，当前部署目标）**
+与 `poetry-d1gtn4dqt7cf6c57b`（个人账号，仍在服务已发布的 v1.02）。
 
 ---
 

@@ -1,6 +1,6 @@
 {
   "version": "2.0",
-  "envId": "poetry-d1gtn4dqt7cf6c57b",
+  "envId": "ruisitongda-d6geyeqwh9c6b45a1",
   "functionRoot": "code/miniprogram-api/functions",
   "functions": [
     {
@@ -33,8 +33,7 @@
       "handler": "index.main",
       "installDependency": false,
       "envVariables": {
-        "KB_API_KEY": "{{env.KB_API_KEY}}",
-        "KB_NAME": "{{env.KB_NAME}}"
+        "TOKENHUB_API_KEY": "{{env.TOKENHUB_API_KEY}}"
       }
     },
     {

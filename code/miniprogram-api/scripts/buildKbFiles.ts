@@ -1,15 +1,18 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import * as OpenCC from 'opencc-js';
 
-// 生成知识库上传文件：与 functions/src/ingest.ts 同源同转换（chinese-poetry + 繁→简），
-// 每首诗一个 "## 标题 · 作者（朝代）" 小节 —— 该标题行是 battle-retrieve 解析回
-// PoemReference 的契约，改动格式必须同步改
-// code/miniprogram-api/functions/battle-retrieve/index.js（并跑 scripts/testRagParse.js）。
+// 生成检索语料：与 functions/src/ingest.ts 同源同转换（chinese-poetry + 繁→简），
+// 每首诗一个 "## 标题 · 作者（朝代）" 小节 —— 该标题行是解析契约，
+// 读取方是 scripts/corpusParse.ts（`npm run build:index` 用它建向量索引），
+// 改动格式必须同步改它并跑 scripts/testCorpusParse.ts。
 //
-// 【为什么要按诗人配平语料】知识库检索 API 不支持按元数据过滤，battle-retrieve 只能全局
-// 召回 100 条再按作者筛，所以某位诗人能召回多少，基本取决于他在语料里的占比。
-// 2026-08-10 实测（6 组查询）：李白 51 首≈5% → 零空召回；白居易 6 首≈0.6% → 6 组里有 2 组
-// 完全召不回，生成静默退化为无参照。故对四位「诗人大比拼」出场诗人配平到 POET_TARGET。
+// 【为什么要按诗人配平语料】四位「诗人大比拼」出场诗人必须都召回得到。历史上这里踩过两次：
+// 其一，知识库检索 API 不支持按元数据过滤，battle-retrieve 只能全局召回 100 条再按作者筛，
+// 所以某位诗人能召回多少基本取决于他在语料里的占比 —— 2026-08-10 实测（6 组查询）：
+// 李白 51 首≈5% → 零空召回；白居易 6 首≈0.6% → 6 组里有 2 组完全召不回，生成静默退化为无参照。
+// 现在改为自建向量检索（可按作者先过滤再打分），配平不再是召回正确性的前提，
+// 但仍然必要：占比决定这位诗人的候选池有多大，池子太小就永远是那几首。
+// 故对四位出场诗人配平到 POET_TARGET。
 const SOURCES = [
   {
     name: '唐诗三百首',

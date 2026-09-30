@@ -55,11 +55,14 @@ npm run test       # rhythm-engine test harness (packages/core/src/testEngine.ts
 npm run check      # lint + typecheck + test — run this before declaring done
 npm run preview    # serve the production build locally
 
-npm run build:kb         # regenerate CloudBase 知识库 corpus md files (gitignored output)
+npm run build:kb     # regenerate the retrieval corpus md files (code/miniprogram-api/kb/, committed)
+npm run build:index  # build battle-retrieve's vector index from those md files (gitignored, ~3.8 MiB)
 ```
 
-`npm run test` runs `packages/core/src/testEngine.ts` (plain console asserts that `throw` on
-failure) through `tsx`. Add cases there when you touch the engine.
+`npm run test` runs `packages/core/src/testEngine.ts` and
+`code/miniprogram-api/scripts/testCorpusParse.ts` (both plain console asserts that `throw` on
+failure) through `tsx`. Add cases to the former when you touch the engine, to the latter when you
+touch the `## 标题 · 作者（朝代）` corpus format.
 
 ## Automation (keep it green)
 
@@ -180,9 +183,12 @@ rewrite (`/api/**` → `api`) so the SPA calls it **same-origin** (no CORS).
 > for is over. The section below is retained as a record of how it worked.
 >
 > **Do not conclude that CloudBase is unused.** The mini program's entire backend lives there —
-> the five `battle-*` functions, the `battle_poems`/`battle_rate_limits` collections, and the
-> 知识库 `poetry-corpus`, which `battle-retrieve` is now the **sole** reader of. Deleting the
-> 知识库 would silently degrade the published mini program, because retrieval is fail-open.
+> the five `battle-*` functions and the `battle_poems`/`battle_rate_limits` collections. The
+> 知识库 `poetry-corpus` also still lives there and is **still being read in production**: the
+> repo stopped using it on 2026-09-29 (retrieval moved to a self-hosted index), but the published
+> v1.02 runs the older `battle-retrieve` against the personal env and still depends on it. It can
+> be deleted once the rebuilt mini program is published. Deleting it before then degrades that
+> release silently, because retrieval is fail-open.
 > See `docs/DATA-INVENTORY.md` §2.
 
 A second build flavor of the same SPA, deployed to Tencent CloudBase to compare 混元 against
@@ -305,10 +311,14 @@ Full setup/deploy steps: `docs/deployment/SETUP.md`; publish/release checklist
   returns `true`, so a missing collection disables the 150/day budget entirely and nothing is
   logged). Creation commands are in `docs/deployment/SETUP.md` §2; both were missing until
   2026-07-17.
-- **`battle-retrieve` env id:** use `process.env.TCB_ENV || process.env.SCF_NAMESPACE` — the
-  SCF runtime does **not** inject `TCB_ENV`; `SCF_NAMESPACE` is the env id. (It previously read
-  a non-existent `CBR_ENV_ID`, so `envId` was always undefined and the function silently
-  returned `{results:[]}` on every call — mini-program RAG never worked at all until 2026-07-17.)
+- **`battle-retrieve` loads a gitignored build artifact — regenerate it before every deploy.**
+  Since 2026-09-29 it no longer calls any API for retrieval: it reads
+  `functions/battle-retrieve/corpus/{corpus.json,vectors.bin}` (3.82 MiB, 978 × 1024) at cold
+  start and does cosine scoring in-process, embedding only the *query* via TokenHub. Those two
+  files come from `npm run build:index` and are gitignored, so **deploying without regenerating
+  ships a function that fails open to `{results:[]}` on every call** — indistinguishable from
+  "retrieval just isn't very good" rather than from an error. (The old env-id gotcha here —
+  `TCB_ENV` vs `SCF_NAMESPACE` — died with the KB code path; the function reads no env id now.)
 - **`useShareAppMessage`/`useShareTimeline` need their config flags set explicitly.** Taro's
   auto-injection of `enableShareAppMessage`/`enableShareTimeline` into the page config from
   hook usage (`@tarojs/plugin-framework-react`'s `addConfig`/`modifyConfig`) is only wired
@@ -324,27 +334,34 @@ Full setup/deploy steps: `docs/deployment/SETUP.md`; publish/release checklist
   nothing). Found 2026-07-21 when a published build showed forwarding disabled on a real
   device — republishing alone would **not** have fixed it, since the flag was never being
   set by any build regardless of what was deployed.
-- **RAG author filtering is post-hoc here, unlike the web flavor.** Web's `/api/retrieve`
-  pre-filters (`where('author','==',…)` + `findNearest`), so it always returns that author's
-  nearest lines. The CloudBase 知识库 search API has **no metadata filter** (author lives only
-  in the chunk's `## 标题 · 作者（朝代）` heading text), so `battle-retrieve` must recall
-  globally and filter afterwards — which means **recall size is load-bearing**: at `limit=30`
-  all of 苏轼/李清照/白居易 returned empty. It now uses `limit: 100` when an author is given,
-  which is the API's **hard cap** (larger returns HTTP 200 + `code=FAILED_OPERATION`,
-  "limit value must between 1 and 100"). Still a heuristic over a ~980-chunk corpus — if a
-  poet starts coming back empty, this is why. **Corpus coverage is the other half of this:**
-  `ingest.ts` (Firebase side) pulls 全宋词 filtered to 苏轼/李清照, and `buildKbFiles.ts` did
-  not, so those two poets were nearly unreachable in the KB (2 and 1 hits per 100 recalled).
-  Measured 2026-08-10: **per-poet recall tracks that poet's share of the corpus**, and ~5% is
-  the empirical floor for "never returns empty" — at 0.57% 白居易 recalled nothing on a third
-  of queries, silently generating ungrounded. So `buildKbFiles.ts` now **balances** rather than
-  merely adding: `POET_TARGET = 120` per battle poet (~12% each), pulling 全宋词 for 苏轼/李清照
-  and 全唐诗 for 李白/白居易, **capping** 苏轼 back down from 366, preferring poems in the four
-  app-supported forms, and even-stride sampling for reproducibility. Output is 4 md files / 978
-  poems. Note 唐诗三百首 upstream contains 14 self-duplicates (乐府 variant titles, conflicting
-  attributions) which the script drops, keeping the first occurrence. **The live KB only changes
-  when the md files are re-uploaded by hand in the AI+ console**, replacing (not adding
-  alongside) the old ones. Full numbers and upload caveats: `DATA-INVENTORY.md` §2.1.
+- **The mini program's retrieval is now self-hosted, and *why* is the load-bearing part.**
+  Until 2026-09-29 `battle-retrieve` searched the CloudBase 知识库, whose search API has **no
+  metadata filter** — author lives only in the chunk's `## 标题 · 作者（朝代）` heading text — so
+  it had to recall globally and filter afterwards, making **recall size load-bearing**: at
+  `limit=30` all of 苏轼/李清照/白居易 returned empty, and the fix was `limit: 100`, the API's
+  **hard cap** (larger returns HTTP 200 + `code=FAILED_OPERATION`, "limit value must between 1
+  and 100"). That arrangement meant **per-poet recall tracked that poet's share of the corpus**;
+  ~5% was the empirical floor for "never returns empty", and at 0.57% 白居易 recalled nothing on
+  a third of queries — generating ungrounded, **silently**, because both the function and
+  `retrieveSimilar()` are fail-open. That silent-degradation shape is the whole reason the
+  approach was replaced rather than tuned: the corpus can now be filtered by author *before*
+  scoring, so share-of-corpus no longer decides whether a poet gets references at all. The web
+  flavor never had this problem — `/api/retrieve` pre-filters
+  (`where('author','==',…)` + `findNearest`). If a poet starts coming back empty again, the
+  first thing to check is whether the index was regenerated (see the deploy bullet above).
+  **Corpus coverage is the other half of this:** `ingest.ts` (Firebase side) pulled 全宋词
+  filtered to 苏轼/李清照 and `buildKbFiles.ts` did not, so those two poets were nearly
+  unreachable (2 and 1 hits per 100 recalled). `buildKbFiles.ts` therefore **balances** rather
+  than merely adding: `POET_TARGET = 120` per battle poet (~12% each), pulling 全宋词 for
+  苏轼/李清照 and 全唐诗 for 李白/白居易, **capping** 苏轼 back down from 366, preferring poems
+  in the four app-supported forms, and even-stride sampling for reproducibility. Output is 4 md
+  files / 978 poems (`code/miniprogram-api/kb/`, **committed** — the gitignore entry for
+  `cloudbase/kb/` is a stale path from before the reorg). Note 唐诗三百首 upstream contains 14
+  self-duplicates (乐府 variant titles, conflicting attributions) which the script drops,
+  keeping the first occurrence. Balancing still matters after the rewrite — it no longer decides
+  whether a poet is reachable, but it does decide how big that poet's candidate pool is, and a
+  small pool means the same few poems come back every time. Full numbers:
+  `DATA-INVENTORY.md` §2.1.
 - **Battle history ("我的诗")** is scoped by the same client-generated `clientId` as everything
   else in this flavor — no real per-user auth. A client-generated `battleId` (fresh per battle
   submission, `battleService.ts`'s `generateBattleId()`) threads through all 4 poets' `battle-log`

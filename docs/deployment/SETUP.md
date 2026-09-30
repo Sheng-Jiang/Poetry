@@ -15,7 +15,10 @@ This guide details the steps to set up, deploy, and verify the WeChat Mini Progr
    - Logged in to your Tencent Cloud account: `tcb login`
 
 3. **CloudBase Environment**:
-   - Shared environment ID: `poetry-d1gtn4dqt7cf6c57b`
+   - Current environment ID: `ruisitongda-d6geyeqwh9c6b45a1` (company account `1453494094`).
+   - The previous one, `poetry-d1gtn4dqt7cf6c57b` (personal account `1305558252`), still serves
+     the published v1.02 but is no longer the deploy target. Migration state and the remaining
+     client-side steps: [CLOUDBASE-MIGRATION.md](./CLOUDBASE-MIGRATION.md).
 
 ---
 
@@ -29,11 +32,15 @@ root, injected into `cloudbaserc.json`'s `{{env.*}}` placeholders at deploy time
 to configure the following environment keys:
 - `TOKENHUB_API_KEY`: Tencent Cloud **TokenHub** unified LLM gateway key — get it from
   [console.cloud.tencent.com/tokenhub/apikey](https://console.cloud.tencent.com/tokenhub/apikey).
-  One key covers all 4 models below (`battle-generate`/`battle-complete` only).
+  One key covers all 4 models below, and is also used by `battle-retrieve` to embed the query
+  (`battle-generate` / `battle-complete` / `battle-retrieve`).
 - `TOKENHUB_BASE_URL`: optional override, defaults to `https://tokenhub.tencentmaas.com/v1`
   in code if unset.
-- `KB_API_KEY`: CloudBase management API Key (for Knowledge Base retrieval)
-- `KB_NAME`: CloudBase Knowledge Base ID (the existing `poetrycorpus_c2de`)
+
+> `KB_API_KEY` / `KB_NAME` are **no longer used**. Until 2026-09-29 `battle-retrieve` searched
+> the CloudBase 知识库; it now scores against a vector index built into the function by
+> `npm run build:index`. That index is gitignored — regenerate it before deploying
+> `battle-retrieve`, or the function fails open to "no references" on every call.
 
 #### The 4 LLM suppliers
 
@@ -46,30 +53,43 @@ and update `MODEL_ROUTES` in both `code/miniprogram-api/functions/battle-generat
 `battle-complete/index.js` (kept identical — update both), plus `ModelId`/`MODELS` in
 `code/miniprogram/src/services/poets.ts` to match.
 
-| Poet slot | Supplier | Model ID (as of 2026-07-11) | Reasoning-mode override |
+| Poet slot | Supplier | Model ID (as of 2026-09-29) | Reasoning-mode override |
 |---|---|---|---|
-| 混元 | Tencent Hunyuan | `hy3` | none needed (already fast) |
+| 混元 | Tencent Hunyuan | `hy3` | `thinking: { type: 'disabled' }` |
 | 通义 | Alibaba Qwen | `qwen3.5-plus` | `enable_thinking: false` |
-| DeepSeek | DeepSeek | `deepseek-v4-pro-202606` | none needed (already fast) |
+| DeepSeek | DeepSeek | `deepseek-v4-pro-202606` | `thinking: { type: 'disabled' }` |
 | 智谱 | Zhipu GLM | `glm-5.2` | `thinking: { type: 'disabled' }` |
 
-Qwen and GLM default to a "thinking"/reasoning mode that can add 50-100s+ of latency for no
-quality benefit on this task — the overrides above cut that to roughly 10-25s. If a future
-model swap adds a similarly slow "thinking" model, check that vendor's API docs for the
-equivalent parameter before assuming it's just slow.
+**All four default to a reasoning mode, and the off-switch differs per model.** Measured
+2026-09-29 on this gateway, same 七绝 prompt: `hy3` 47.0s → 2.2s, `deepseek` 37.7s → 2.9s,
+and roughly 40× the tokens with reasoning left on.
+
+Only `qwen3.5-plus` takes `enable_thinking`; the other three take `thinking: { type:
+'disabled' }`. **The two spellings are not interchangeable, and failing over is asymmetric:**
+`hy3` merely *ignores* `enable_thinking` (so it stays slow), whereas `deepseek` given
+`enable_thinking: false` reasons **harder** — 188.6s / 11,109 chars in the same test. So when
+adding a model, measure both spellings rather than assuming either generalises.
 
 ### Deployment Commands
 Deploy the new functions from the root folder:
 
 ```bash
 # Set active environment ID
-E=poetry-d1gtn4dqt7cf6c57b
+E=ruisitongda-d6geyeqwh9c6b45a1
+
+# 必须！cloudbaserc.json 用 {{env.TOKENHUB_API_KEY}} 模板注入；
+# 缺这个变量不会报错，但会把线上环境变量刷成空字符串。
+set -a && . ./.env && set +a
+
+# battle-retrieve 的向量索引是 gitignored 构建产物，部署前必须先生成
+npm run build:index
 
 # Deploy battle functions (force updates any existing setup)
 tcb fn deploy battle-generate -e $E --force
 tcb fn deploy battle-complete -e $E --force
 tcb fn deploy battle-retrieve -e $E --force
 tcb fn deploy battle-log -e $E --force
+tcb fn deploy battle-history -e $E --force
 ```
 
 ---
@@ -82,11 +102,13 @@ Ensure the following collections are created in your CloudBase Nosql Database:
    - Tracks per-client daily budgets, keyed by a client-generated `clientId` (all installs
      share one CloudBase login, so `context.OPENID` can't distinguish real users — see
      `battleService.ts`'s `clientId()`).
-   - Set permission: **All users read/write denied** (cloud functions bypass database permission rules).
+   - Set permission: **`private`**（"读取和修改本人数据"）. Cloud functions bypass database
+     permission rules, and all installs share one CloudBase login, so `private` is not looser
+     than "deny all" here — the client never reads these collections directly.
 
 2. **`battle_poems`**:
    - Stores logs of generated battle poems, `openId` field populated from the same `clientId`.
-   - Set permission: **All users read/write denied**.
+   - Set permission: **`private`**（同上）.
 
 Creation commands (optional if using console):
 ```bash
