@@ -41,3 +41,6 @@ __pycache__/
 # Docs & binary requirement files
 *.docx
 docs/*.docx
+
+# Local archive snapshots
+archive/*.zip
